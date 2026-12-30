@@ -53,6 +53,10 @@ func _apply() -> void:
 func set_focus(amount: float) -> void:
 	material.set_shader_parameter("vignette", 0.7 + 0.2 * amount)
 
+# Sight closing in from the edges, 0 to 1.
+func set_narrow(amount: float) -> void:
+	material.set_shader_parameter("narrow", amount)
+
 # Works from the real pixel height, so the texel size stays put when resized.
 func _fit() -> void:
 	var height := maxf(1.0, get_window().size.y)

@@ -300,6 +300,44 @@ func loop_and_lead() -> void:
 		g.queue_free()
 		await process_frame
 
+# M15: the dark, her sight and dawdling wear you down; light brings you back.
+func nerve() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	var fx: Node = root.get_node("PostFX")
+	g.player.position = g.level.center(Vector2i(1, 2))
+	await create_timer(0.5).timeout
+	check(g.dread == 0.0, "with the flashlight on you keep your nerve")
+	g.player.torch.visible = false
+	g.player.position = g.level.center(Vector2i(4, 6))
+	await create_timer(1.5).timeout
+	check(not g.in_lamplight() and g.dread > 0.05, "standing in the dark wears you down")
+	g.dread = 0.6
+	await process_frame
+	await process_frame
+	check(fx.material.get_shader_parameter("narrow") > 0.3, "and your sight closes in")
+	g.player.position = g.level.center(Vector2i(2, 4))
+	await create_timer(1.0).timeout
+	check(g.in_lamplight() and g.dread < 0.55, "a lamp brings it back")
+	g.stall = 100.0
+	g.dread = 0.0
+	g.player.torch.visible = true
+	await create_timer(1.0).timeout
+	check(g.dread > 0.0, "dawdling tells on you")
+	g.dread = 0.95
+	await process_frame
+	await process_frame
+	check(g.blackout > 0.0 and not g.player.torch.visible, "at the limit the flashlight gives out")
+	await create_timer(3.5).timeout
+	check(g.player.torch.visible, "and comes back")
+	g._caught()
+	await process_frame
+	await process_frame
+	check(g.dread == 0.0 and fx.material.get_shader_parameter("narrow") == 0.0, "the ending clears it")
+	g.queue_free()
+	await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -314,6 +352,8 @@ func _initialize() -> void:
 	level.events = events.filter(func(e): return e.on != "use:key")
 	check(not Lint.finishable(level), "lint rejects a level whose key can never be taken")
 	level.events = events
+	level.rooms[0].lights = [[0, 0]]
+	check(Lint.errors(level).any(func(e): return e.ends_with("inside a wall")), "lint rejects a light inside a wall")
 	level.props = [{"id": "piano", "cell": [1, 2], "side": "w"}]
 	check(not Lint.errors(level).is_empty(), "lint rejects a prop outside the kit")
 
@@ -333,6 +373,7 @@ func _initialize() -> void:
 	await presence()
 	await sound_and_feel()
 	await loop_and_lead()
+	await nerve()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

@@ -25,6 +25,9 @@ static func errors(level: Level) -> Array[String]:
 			out.append(room.id + ": unknown preset")
 		if room.lights.size() < 1 or room.lights.size() > 3:
 			out.append(room.id + ": needs 1 to 3 lights")
+		for lamp in room.lights:
+			if level.at(Vector2i(lamp[0], lamp[1])) == "#":
+				out.append(room.id + ": a light is inside a wall")
 		if not ResourceLoader.exists("res://audio/%s.wav" % room.get("sound", "")):
 			out.append(room.id + ": needs a sound that exists")
 	var dressed := {}

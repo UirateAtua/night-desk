@@ -29,6 +29,11 @@ var lurk_time := 0.0
 var ambushed := false
 var pace := 2.7
 var held := false      # she is up against one of your lines
+var dread := 0.0       # hidden: how badly your nerve has gone, 0 to 1
+var stall := 0.0       # seconds since the story last moved on
+var pulse := 0.0
+var spell := 0.0       # seconds until the next false alarm may happen
+var blackout := 0.0    # seconds the flashlight stays dead
 var player: Player
 var cam: Camera3D
 var enemy: Node3D
@@ -68,9 +73,11 @@ const MIX := {
 	"phone_ring": -3.0, "door_clunk": -2.0, "caught": 0.0,
 }
 const LEAD_MAX := 2
+const STALL := 45.0  # this long with nothing done starts to tell
 const BED := -20.0  # a drone under every room, so silence never goes flat
 
 func _ready() -> void:
+	get_node("/root/PostFX").set_narrow(0.0)
 	get_node("/root/PostFX").set_threat(0.0, true)  # the filter outlives a restart
 	level = Level.read("res://levels/opening.json")
 	for problem in Lint.errors(level):
@@ -287,7 +294,7 @@ func _room_tones() -> void:
 func _duck(delta: float) -> void:
 	heard_step -= delta
 	var bus := AudioServer.get_bus_index("Hum")
-	var goal := -10.0 if heard_step > 0.0 or sounds.has("phone_ring") else 0.0
+	var goal := -10.0 if heard_step > 0.0 or sounds.has("phone_ring") else -8.0 * dread
 	AudioServer.set_bus_volume_db(bus, move_toward(AudioServer.get_bus_volume_db(bus), goal, 30.0 * delta))
 
 func _label(size: int, preset: int, offset: float) -> Label:
@@ -469,7 +476,7 @@ func danger() -> float:
 	return clampf(1.0 - (enemy.position.distance_to(player.position) - 2.0) / 14.0, 0.15, 1.0)
 
 func _fear(delta: float) -> void:
-	var near := danger()
+	var near := maxf(danger(), dread - 0.35)  # your own pulse, even with her far off
 	var heart_db := lerpf(-22.0, 2.0, near) if near > 0.0 else -60.0
 	var hiss_db := lerpf(-34.0, -10.0, near) if near > 0.0 else -60.0
 	if state == "calm" and noticed and can_see_her():
@@ -511,6 +518,7 @@ func fire(on: String) -> void:
 func _run(action: Dictionary) -> void:
 	if action.has("set"):
 		flags[action.set] = true
+		stall = 0.0
 		for c in doors:
 			doors[c].locked = level.locked(c, flags)
 	if action.has("say"): say(action.say)
@@ -580,7 +588,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if pencil and not reading: set_plan(not plan_open)
 			KEY_E:
 				if not plan_open: interact()
-			KEY_F: player.torch.visible = not player.torch.visible
+			KEY_F:
+				if blackout <= 0.0: player.torch.visible = not player.torch.visible
 	if event is InputEventMouseButton and event.pressed and not plan_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -665,7 +674,8 @@ func _process(delta: float) -> void:
 	_breathe(delta)
 	_flicker(delta)
 	_fear(delta)
-	get_node("/root/PostFX").set_threat(threat())
+	_nerve(delta)
+	get_node("/root/PostFX").set_threat(maxf(threat(), dread * 0.7))
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
@@ -734,7 +744,7 @@ func _camera(delta: float) -> void:
 	cam.fov = base_fov + punch - 2.0 * focus
 	fx.set_focus(focus)
 	var speed := player.velocity.length() / Player.SPRINT
-	var amount: float = 0.2 + speed + fx.level
+	var amount: float = 0.2 + speed + fx.level + dread
 	sway_time += delta * (8.0 + 30.0 * speed)
 	cam.rotation.z = sway.get_noise_2d(sway_time, 0.0) * 0.015 * amount
 	cam.h_offset = sway.get_noise_2d(sway_time, 40.0) * 0.02 * amount
@@ -795,3 +805,55 @@ func _lurk(delta: float, here: Vector3) -> void:
 	if walls.C.drawn or beside or lurk_time <= 0.0:
 		lurking = false
 		pace = 3.2
+
+# A live lamp close by with nothing between you and it.
+func in_lamplight() -> bool:
+	for lamp in get_tree().get_nodes_in_group("lamp"):
+		if not is_ancestor_of(lamp) or lamp.get_meta("dead", false):
+			continue
+		var off: Vector3 = lamp.global_position - player.position
+		if Vector2(off.x, off.z).length() < 3.0 and not behind_wall(lamp.global_position):
+			return true
+	return false
+
+# In view of her: clear air between you, and one of you is paying attention.
+func _exposed() -> bool:
+	var chest := enemy.position + Vector3(0, 1.3, 0)
+	var to := chest - cam.global_position
+	if to.length() > 14.0 or behind_wall(chest):
+		return false
+	return noticed or state == "hunted" or -cam.global_basis.z.dot(to.normalized()) > 0.9
+
+# Dread fills in the dark, in her sight and when you dawdle, and drains in the
+# light. You read it as your sight closing in, in time with your pulse.
+func _nerve(delta: float) -> void:
+	var fx := get_node("/root/PostFX")
+	if state in ["caught", "escaped"]:
+		dread = 0.0
+		fx.set_narrow(0.0)
+		return
+	stall += delta
+	var lit := in_lamplight()
+	var rise := 0.0
+	if not lit and not player.torch.visible: rise += 0.07
+	if _exposed(): rise += 0.09
+	if stall > STALL: rise += 0.015
+	var fall := 0.1 if lit else 0.025
+	dread = clampf(dread + (rise if rise > 0.0 else -fall) * delta, 0.0, 1.0)
+	pulse += delta * lerpf(5.0, 11.0, dread)
+	fx.set_narrow(maxf(0.0, dread - 0.15) * (0.95 + 0.12 * sin(pulse)))
+	spell -= delta
+	if blackout > 0.0:
+		blackout -= delta
+		if blackout <= 0.0:
+			player.torch.visible = true
+	if dread > 0.9 and spell <= 0.0:
+		_false_alarm()
+
+# At the end of your nerve: steps right behind you that are not there, and the
+# flashlight gives out.
+func _false_alarm() -> void:
+	spell = 25.0
+	blackout = 3.0
+	player.torch.visible = false
+	_sound("enemy_step", false, player.position + player.basis.z * 1.5 + Vector3(0, 0.2, 0))

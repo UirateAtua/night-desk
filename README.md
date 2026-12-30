@@ -191,7 +191,7 @@ decision directly determines whether they escape.
 
 ---
 
-#### M15 — Sanity / Threat Meter  `[ ]`
+#### M15 — Sanity / Threat Meter  `[x]`
 **Tasks:**
 - Hidden threat value fills when: player is in darkness, in line of
   sight of entity, or has not completed an objective in N seconds.
