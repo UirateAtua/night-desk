@@ -2,7 +2,7 @@
 
 A short first-person horror opening, made with Godot 4.8.
 
-Answer the phone, rub out the wall, get the stair key from records, and get back out. The key also opens the service passage behind reception.
+Answer the phone, rub out the wall, get the stair key from records, and get back out. The key also opens the service passage behind reception. She watches from her room before then.
 
 - WASD move, Shift run (limited stamina), mouse look
 - E use, open doors, read notes; F flashlight, R restart, Esc frees the mouse

@@ -98,6 +98,26 @@ func back_way() -> void:
 	g.queue_free()
 	await process_frame
 
+# She stands in her room from the start and only watches until the key.
+func dormant() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	for i in 5: await physics_frame
+	check(g.enemy.visible and not g.noticed, "she is there, unaware, from reception")
+	check(absf(wrapf(g.enemy.rotation.y - PI, -PI, PI)) < 0.01, "with her back turned")
+	var mouth: Vector3 = g.level.center(Vector2i(8, 4))
+	await aim(g, mouth, mouth + Vector3(5, 1.6, 0))
+	check(not g.noticed, "passing her door without looking goes unseen at 6 m")
+	await aim(g, mouth, g.enemy.position + Vector3(0, 1.3, 0))
+	for i in 200: await physics_frame
+	check(g.noticed and absf(wrapf(g.enemy.rotation.y, -PI, PI)) < 0.1, "looking at her turns her round")
+	check(g.state == "calm" and not g.game_over.visible, "but she does not give chase yet")
+	g._caught()
+	check(g.game_over.visible and not g.hud.visible, "being caught shows the Game Over screen")
+	g.queue_free()
+	await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -126,6 +146,7 @@ func _initialize() -> void:
 
 	await interactions()
 	await back_way()
+	await dormant()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

@@ -18,6 +18,10 @@ var reverb := AudioEffectReverb.new()
 var player: Player
 var cam: Camera3D
 var enemy: Node3D
+var enemy_block: StaticBody3D  # solid only while she stands dormant
+var noticed := false
+var game_over: CanvasLayer
+var hud: CanvasLayer
 var walls := {}  # id -> {body, drawn}
 var lines := 0
 var state := "calm"  # calm, hunted, caught, escaped
@@ -46,6 +50,7 @@ const MIX := {
 const BED := -20.0  # a drone under every room, so silence never goes flat
 
 func _ready() -> void:
+	get_node("/root/PostFX").damage(0.0)  # the filter outlives a restart
 	level = Level.read("res://levels/opening.json")
 	for problem in Lint.errors(level):
 		push_error("level: " + problem)
@@ -183,7 +188,27 @@ func _build_enemy() -> void:
 	for id in ["idle", "walk"]:
 		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle")
-	enemy.visible = false
+	enemy.rotation.y = PI  # her back to the door until she notices you
+	enemy_block = LevelBuilder.box(self, enemy.position + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6), null)
+
+# Before the key: look at her, or come close, and she turns round to watch.
+func can_see_her() -> bool:
+	var eye := cam.global_position
+	var chest := enemy.position + Vector3(0, 1.3, 0)
+	var to := chest - eye
+	var looking := to.length() < 14.0 and -cam.global_basis.z.dot(to.normalized()) > 0.95
+	if not looking and to.length() > 4.0:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(eye, chest, 1, [player.get_rid(), enemy_block.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func _watch(delta: float) -> void:
+	if not noticed and can_see_her():
+		noticed = true
+		_sound("enemy_step", false, enemy.position)
+	if noticed:  # slowly: the turn is the scare
+		var to := player.position - enemy.position
+		enemy.rotation.y = rotate_toward(enemy.rotation.y, atan2(to.x, to.z), 1.3 * delta)
 
 func _label(size: int, preset: int, offset: float) -> Label:
 	var l := Label.new()
@@ -201,6 +226,8 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
+	hud = layer
+	_build_game_over()
 	objective = _label(20, Control.PRESET_TOP_WIDE, 16)
 	prompt = _label(22, Control.PRESET_CENTER, 50)
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -240,6 +267,33 @@ func _build_ui() -> void:
 	breath.offset_top = -28
 	breath.offset_bottom = -20
 	layer.add_child(breath)
+
+# Layer 0 sits under the VHS filter, so the whole screen reads as tape.
+func _build_game_over() -> void:
+	game_over = CanvasLayer.new()
+	game_over.layer = 0
+	game_over.visible = false
+	add_child(game_over)
+	var back := ColorRect.new()
+	back.color = Color("120303")
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game_over.add_child(back)
+	var title := _label(96, Control.PRESET_HCENTER_WIDE, -60)
+	title.text = "SHE HAS YOU"
+	title.add_theme_color_override("font_color", Color("cfb785"))
+	game_over.add_child(title)
+	var again := _label(28, Control.PRESET_HCENTER_WIDE, 60)
+	again.text = "R  to try again"
+	again.add_theme_color_override("font_color", Color("8c1d14"))
+	game_over.add_child(again)
+
+func _caught() -> void:
+	state = "caught"
+	_sound("caught")
+	hud.visible = false
+	game_over.visible = true
+	get_node("/root/PostFX").damage(1.0)
 
 func _to_plan(cells: Vector2) -> Vector2:
 	var grid := Vector2(level.grid[0].length(), level.grid.size())
@@ -346,7 +400,7 @@ func _run(action: Dictionary) -> void:
 	if action.has("punch"): cam.fov = 88  # eased back in _process
 	if action.has("wake_enemy"):
 		state = "hunted"
-		enemy.visible = true
+		enemy_block.get_child(0).set_deferred("disabled", true)
 		enemy_delay = action.wake_enemy
 	if action.has("open"):
 		exit_body.get_child(0).set_deferred("disabled", true)
@@ -401,7 +455,9 @@ func _physics_process(delta: float) -> void:
 		if reading: close_note()
 		return
 	player.move(delta)
-	if state == "hunted":
+	if state == "calm":
+		_watch(delta)
+	elif state == "hunted":
 		_hunt(delta)
 
 func _hunt(delta: float) -> void:
@@ -449,9 +505,7 @@ func _hunt(delta: float) -> void:
 		_sound("enemy_step", false, enemy.position)
 		enemy_step_time = 0.45
 	if enemy.position.distance_to(here) < 0.8:
-		state = "caught"
-		_sound("caught")
-		objective.text = "She has you.  R to try again."
+		_caught()
 
 func _process(delta: float) -> void:
 	var room := level.room_at(level.cell_of(player.position))

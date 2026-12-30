@@ -17,6 +17,12 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
+# 0 is the normal picture, 1 a badly chewed tape.
+func damage(amount: float) -> void:
+	material.set_shader_parameter("tracking", lerpf(0.05, 0.2, amount))
+	material.set_shader_parameter("grain", lerpf(0.045, 0.14, amount))
+	material.set_shader_parameter("aberration", lerpf(0.012, 0.035, amount))
+
 # Works from the real pixel height, so the texel size stays put when resized.
 func _fit() -> void:
 	var height := maxf(1.0, get_window().size.y)

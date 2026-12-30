@@ -174,9 +174,9 @@
    "id": "wheelchair",
    "cell": [
     8,
-    1
+    2
    ],
-   "side": "n"
+   "side": "e"
   },
   {
    "id": "boxes",
