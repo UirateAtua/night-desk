@@ -59,7 +59,7 @@ func _ready() -> void:
 		walls[id] = {"body": _wall(slots[id]), "drawn": false}
 		_set_wall(id, level.at(slots[id]) == "A")
 	_build_usables()
-	LevelBuilder.sharpen(self)
+	LevelBuilder.retro(self)
 	fire("start")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

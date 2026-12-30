@@ -22,6 +22,13 @@ func interactions() -> void:
 	root.add_child(g)
 	await process_frame
 	var l: Level = g.level
+	var plain := 0
+	for mesh in g.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var m: Material = mesh.get_active_material(i)
+			if not (m is ShaderMaterial and m.shader == LevelBuilder.PSX):
+				plain += 1
+	check(plain == 0, "every mesh uses the PSX shader")
 	var desk := l.center(l.find("T")[0])
 	var phone := desk + Vector3(0.2, 0.92, 0.1)
 	check(await aim(g, desk + Vector3(0, 0, 1.2), phone) == "Answer", "aiming at the phone offers to answer it")

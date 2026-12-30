@@ -6,21 +6,20 @@ class_name LevelBuilder
 const H := 3.0
 static var materials := {}
 
-static func material(look) -> StandardMaterial3D:
+const PSX := preload("res://psx.gdshader")
+const CUT := 0.5  # box faces are cut this small, or affine warping swims badly
+
+static func material(look) -> ShaderMaterial:
 	if materials.has(look):
 		return materials[look]
-	var m := StandardMaterial3D.new()
-	m.roughness = 0.95
+	var m := ShaderMaterial.new()
+	m.shader = PSX
 	if look.begins_with("#"):
-		m.albedo_color = Color(look)
-		m.emission_enabled = true
-		m.emission = Color(look)
+		m.set_shader_parameter("albedo", Color(look))
+		m.set_shader_parameter("glow", Color(look))
 	else:
-		m.albedo_texture = load("res://textures/%s.png" % look)
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.set_shader_parameter("albedo_tex", load("res://textures/%s.png" % look))
+		m.set_shader_parameter("world_scale", 0.5)
 	materials[look] = m
 	return m
 
@@ -31,6 +30,9 @@ static func box(root: Node3D, pos: Vector3, size: Vector3, look, solid := true) 
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = BoxMesh.new()
 		mesh.mesh.size = size
+		mesh.mesh.subdivide_width = ceili(size.x / CUT) - 1
+		mesh.mesh.subdivide_height = ceili(size.y / CUT) - 1
+		mesh.mesh.subdivide_depth = ceili(size.z / CUT) - 1
 		mesh.material_override = material(look)
 		body.add_child(mesh)
 	if solid:
@@ -40,6 +42,21 @@ static func box(root: Node3D, pos: Vector3, size: Vector3, look, solid := true) 
 		body.add_child(shape)
 	root.add_child(body)
 	return body
+
+# The visible side of a wall: one flat sheet on the cell edge. Drawing the
+# collision box instead would leave end faces that flicker at corners.
+static func _face(root: Node3D, mid: Vector3, d: Vector2i, look: String) -> void:
+	var mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(Level.CELL, H)
+	plane.orientation = PlaneMesh.FACE_Z
+	plane.subdivide_width = ceili(Level.CELL / CUT) - 1
+	plane.subdivide_depth = ceili(H / CUT) - 1
+	mesh.mesh = plane
+	mesh.material_override = material(look)
+	mesh.position = mid + Vector3(d.x, 0, d.y) * (Level.CELL / 2) + Vector3(0, H / 2, 0)
+	mesh.rotation.y = atan2(-d.x, -d.y)
+	root.add_child(mesh)
 
 static func model(root: Node3D, id: String, pos: Vector3, turn := 0.0, scale := 1.0) -> Node3D:
 	var node: Node3D = load("res://models/%s.glb" % id).instantiate()
@@ -63,13 +80,20 @@ static func bounds(node: Node3D) -> AABB:
 		first = false
 	return out
 
-# Chunky texels on imported models.
-static func sharpen(root: Node) -> void:
+# Gives imported models the PSX shader, keeping each one's texture and colour.
+static func retro(root: Node) -> void:
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
-			var m = mesh.get_active_material(i)
-			if m is BaseMaterial3D:
-				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			var from = mesh.get_active_material(i)
+			if not from is BaseMaterial3D:
+				continue  # already PSX, or the dust
+			if not materials.has(from):
+				var m := ShaderMaterial.new()
+				m.shader = PSX
+				m.set_shader_parameter("albedo_tex", from.albedo_texture)
+				m.set_shader_parameter("albedo", from.albedo_color)
+				materials[from] = m
+			mesh.set_surface_override_material(i, materials[from])
 
 static func light(root: Node3D, pos: Vector3, color: Color, energy: float, reach: float, flicker := 0.0) -> void:
 	var l := OmniLight3D.new()
@@ -96,7 +120,8 @@ static func build(level: Level, root: Node3D) -> void:
 			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				if level.at(c + d) == "#":
 					var size := Vector3(0.2, H, k) if d.x != 0 else Vector3(k, H, 0.2)
-					box(root, mid + Vector3(d.x, 0, d.y) * (k / 2 + 0.1) + Vector3(0, H / 2, 0), size, look.wall)
+					box(root, mid + Vector3(d.x, 0, d.y) * (k / 2 + 0.1) + Vector3(0, H / 2, 0), size, null)
+					_face(root, mid, d, look.wall)
 			match level.at(c):
 				"D": _doorway(root, level, c, look.wall)
 				"S": model(root, "stairs_wood", mid, PI / 2, 1.3)
