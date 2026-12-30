@@ -15,6 +15,7 @@ var props: Array
 var presets: Dictionary
 var items: Dictionary
 var events: Array
+var locks: Array  # doorways that stay shut until a flag is set
 var scene := ""
 
 static func read(path: String) -> Level:
@@ -25,6 +26,7 @@ static func read(path: String) -> Level:
 	level.props = data.props
 	level.items = data.items
 	level.events = data.events
+	level.locks = data.get("locked", [])
 	level.scene = data.get("scene", "")
 	level.presets = JSON.parse_string(FileAccess.get_file_as_string("res://levels/presets.json"))
 	return level
@@ -54,6 +56,12 @@ func room_at(c: Vector2i) -> Dictionary:
 		if Rect2i(r[0], r[1], r[2], r[3]).has_point(c):
 			return room
 	return {}
+
+func locked(c: Vector2i, flags: Dictionary) -> bool:
+	for lock in locks:
+		if Vector2i(lock.cell[0], lock.cell[1]) == c and not flags.has(lock.needs):
+			return true
+	return false
 
 # Events named `on` whose "needs" flag is set and "without" flag is not.
 func matching(on: String, flags: Dictionary) -> Array:

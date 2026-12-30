@@ -6,6 +6,7 @@
 - Props come only from the kit (`Level.PROPS`). Add to the kit before using something new.
 - Every room needs at least one prop, standing against a wall.
 - Textures use only `levels/palette.json` and are at most 128 px. Make them with `tools/make_textures.gd`.
+- `locked` lists doorways that open only once a flag is set; she cannot pass them before.
 - The level must be finishable: phone, then key, then exit, counting pencil lines.
 - Models come only from `models/` (CC0, see `SOURCES.md`); register them in `kit.gd`.
 - `events` in the level file drive the story. The lint follows them to a `win`.

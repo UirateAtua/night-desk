@@ -6,6 +6,10 @@ const WIDTH := 0.9
 
 var cell: Vector2i
 var open := false
+var locked := false:
+	set(value):
+		locked = value
+		_label()
 var body: StaticBody3D
 var handle: Interactable
 var shut_turn := 0.0
@@ -25,9 +29,13 @@ static func make(parent: Node3D, at: Vector3, c: Vector2i, turn: float, on_use: 
 	door.handle = Interactable.make(door, mid + Vector3(0, 1.05, 0), Vector3(WIDTH, 2.1, 0.2), "Open door", on_use)
 	return door
 
+func _label() -> void:
+	if handle:
+		handle.prompt = "Locked" if locked else ("Close door" if open else "Open door")
+
 func set_open(value: bool) -> void:
 	open = value
-	handle.prompt = "Close door" if open else "Open door"
+	_label()
 	body.get_child(0).set_deferred("disabled", open)
 	if tween:
 		tween.kill()

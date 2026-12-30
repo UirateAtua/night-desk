@@ -35,6 +35,15 @@ var note: Label
 var note_panel: PanelContainer
 var breath: ProgressBar
 var sounds := {}
+var room_loop: AudioStreamPlayer
+# Decibels. Her steps and the scares sit well above the room tone.
+const MIX := {
+	"ambient_drone": -8.0, "fluorescent_buzz": -13.0, "pipe_hum": -11.0, "water_drip": 0.0,
+	"footstep_tile": -10.0, "enemy_step": 1.0, "knock": 2.0, "scare_stinger": 2.0,
+	"pencil_draw": -6.0, "pencil_erase": -6.0, "wall_grind": -9.0, "radio_click": -6.0,
+	"phone_ring": -3.0, "door_clunk": -2.0, "caught": 0.0,
+}
+const BED := -20.0  # a drone under every room, so silence never goes flat
 
 func _ready() -> void:
 	level = Level.read("res://levels/opening.json")
@@ -60,6 +69,8 @@ func _ready() -> void:
 		_set_wall(id, level.at(slots[id]) == "A")
 	_build_usables()
 	LevelBuilder.retro(self)
+	_sound("ambient_drone", true).volume_db = BED
+	sounds.erase("ambient_drone")  # the bed is never stopped by an event
 	fire("start")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -137,6 +148,7 @@ func _build_usables() -> void:
 	for c in level.find("D"):
 		var across := level.at(c + Vector2i.LEFT) != "#"
 		doors[c] = Door.make(self, level.center(c), c, PI / 2 if across else 0.0, toggle_door.bind(c))
+		doors[c].locked = level.locked(c, flags)
 	for paper in get_tree().get_nodes_in_group("note"):
 		if is_ancestor_of(paper):
 			var at: Vector3 = paper.transform * LevelBuilder.bounds(paper).get_center()
@@ -144,6 +156,10 @@ func _build_usables() -> void:
 
 func toggle_door(c: Vector2i) -> void:
 	var door: Door = doors[c]
+	if door.locked:
+		say(["Locked. There is a keyhole."])
+		_sound("radio_click", false, door.position + Vector3(0, 1, 0))
+		return
 	if door.open and (level.cell_of(player.position) == c or (enemy.visible and level.cell_of(enemy.position) == c)):
 		say(["Something is in the way."])
 		return
@@ -284,7 +300,7 @@ func say(text: Array) -> void:
 	say_queue = text.duplicate()
 	say_time = 0.0
 
-func _sound(id: String, loop := false, at = null) -> void:
+func _sound(id: String, loop := false, at = null) -> Node:
 	var p: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
 	var stream: AudioStreamWAV = load("res://audio/%s.wav" % id).duplicate()
 	if loop:
@@ -295,10 +311,12 @@ func _sound(id: String, loop := false, at = null) -> void:
 		p.finished.connect(p.queue_free)
 	p.stream = stream
 	p.bus = "World"
+	p.volume_db = MIX.get(id, 0.0)
 	add_child(p)
 	if at != null:
 		p.position = at
 	p.play()
+	return p
 
 func use(item: String) -> void:
 	fire("use:" + item)
@@ -309,7 +327,10 @@ func fire(on: String) -> void:
 			_run(action)
 
 func _run(action: Dictionary) -> void:
-	if action.has("set"): flags[action.set] = true
+	if action.has("set"):
+		flags[action.set] = true
+		for c in doors:
+			doors[c].locked = level.locked(c, flags)
 	if action.has("say"): say(action.say)
 	if action.has("objective"): objective.text = action.objective
 	if action.has("sound"):
@@ -392,6 +413,9 @@ func _hunt(delta: float) -> void:
 	for id in walls:
 		if walls[id].drawn:
 			blocked.append(slots[id])
+	for c in doors:
+		if doors[c].locked:
+			blocked.append(c)
 	var from := level.cell_of(enemy.position)
 	var to := level.cell_of(here)
 	var route := level.path(from, to, blocked)
@@ -434,10 +458,7 @@ func _process(delta: float) -> void:
 	if not room.is_empty() and room.id != room_id:
 		_enter_room(room)
 	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
-	for lamp in get_tree().get_nodes_in_group("lamp"):
-		var chance: float = lamp.get_meta("flicker")
-		if chance > 0:
-			lamp.light_energy = lamp.get_meta("base") * (0.15 if randf() < chance else 1.0)
+	_flicker(delta)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
@@ -448,6 +469,20 @@ func _process(delta: float) -> void:
 	breath.visible = player.stamina < 1.0
 	breath.modulate = Color("8c1d14") if player.winded else Color("cfb785")
 
+# Lamps stutter in short bursts, far more often when she is near one.
+func _flicker(delta: float) -> void:
+	for lamp in get_tree().get_nodes_in_group("lamp"):
+		var chance: float = lamp.get_meta("flicker")
+		var near: bool = state == "hunted" and lamp.global_position.distance_to(enemy.position) < 5.0
+		var left: float = lamp.get_meta("burst", 0.0) - delta
+		if left <= 0.0 and randf() < (chance * 8.0 + (1.5 if near else 0.0)) * delta:
+			left = randf_range(0.15, 0.5)
+		lamp.set_meta("burst", left)
+		var dim := 1.0
+		if left > 0.0:  # steps of a tenth of a second, never fully dark
+			dim = 0.3 if int(left * 10.0) % 2 == 0 else 0.75
+		lamp.light_energy = lamp.get_meta("base") * dim
+
 func _enter_room(room: Dictionary) -> void:
 	room_id = room.id
 	var look: Dictionary = level.presets[room.preset]
@@ -457,7 +492,12 @@ func _enter_room(room: Dictionary) -> void:
 	env.ambient_light_energy = look.ambient_energy
 	reverb.room_size = look.reverb
 	reverb.wet = look.reverb * 0.3
-	if sounds.has("room"):
-		sounds["room"].queue_free()
-	_sound(room.sound, true)
-	sounds["room"] = sounds[room.sound]
+	if room_loop:  # cross-fade, so doorways don't click
+		var old := room_loop
+		var out := old.create_tween()
+		out.tween_property(old, "volume_db", -50.0, 1.2)
+		out.tween_callback(old.queue_free)
+	room_loop = _sound(room.sound, true)
+	sounds.erase(room.sound)
+	room_loop.volume_db = -50.0
+	room_loop.create_tween().tween_property(room_loop, "volume_db", MIX.get(room.sound, 0.0), 1.2)

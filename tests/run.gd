@@ -42,7 +42,7 @@ func interactions() -> void:
 	g.interact()
 	check(not g.reading and not g.player.frozen, "E puts the note down")
 
-	var c: Vector2i = l.find("D")[0]
+	var c := Vector2i(11, 4)
 	var near := l.center(c) + Vector3(-1.4, 0, 0)
 	var middle := l.center(c) + Vector3(0, 1.1, 0)
 	check(await aim(g, near, middle) == "Open door", "a shut door offers to open")
@@ -75,6 +75,29 @@ func go(game: Node, cells: Array) -> void:
 			game.player.position = game.player.position.move_toward(goal, 3.6 / 60.0)
 			await physics_frame
 
+# Out through the service passage, which the key unlocks.
+func back_way() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	var service := Vector2i(5, 6)
+	g.use("phone")
+	g.toggle_wall("A")
+	g.toggle_door(service)
+	check(not g.doors[service].open, "the service door is locked at first")
+	var door: Vector2i = g.level.find("D").filter(func(c): return c != service)[0]
+	g.toggle_door(door)
+	await physics_frame
+	await go(g, [Vector2i(4, 4), Vector2i(12, 4)])
+	g.use("key")
+	g.toggle_door(service)
+	check(g.doors[service].open, "the key opens it")
+	await go(g, [Vector2i(12, 6), Vector2i(4, 6), Vector2i(4, 4), Vector2i(1, 4)])
+	g.use("exit")
+	check(g.state == "escaped", "the back passage is a second way out")
+	g.queue_free()
+	await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -97,7 +120,12 @@ func _initialize() -> void:
 	check(fx != null and fx.layer == 1, "the VHS filter is an autoload, above any scene")
 	check(root.scaling_3d_mode == Viewport.SCALING_3D_MODE_NEAREST, "3D is upscaled with nearest filtering")
 
+	check(level.locked(Vector2i(5, 6), {}) and not level.locked(Vector2i(5, 6), {"key": true}), "the service door needs the key")
+	level.locks = [{"cell": [2, 2], "needs": "key"}]
+	check(not Lint.errors(level).is_empty(), "lint rejects a lock that is not on a doorway")
+
 	await interactions()
+	await back_way()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()
@@ -107,7 +135,7 @@ func _initialize() -> void:
 		g.use("phone")
 		check(not g.toggle_wall("B"), "no line to draw with at first")
 		check(g.toggle_wall("A") and g.lines == 1, "erasing frees a line")
-		var door: Vector2i = g.level.find("D")[0]
+		var door: Vector2i = Vector2i(11, 4)
 		g.toggle_door(door)
 		await physics_frame
 		await go(g, [Vector2i(4, 4), Vector2i(12, 4)])
@@ -123,7 +151,7 @@ func _initialize() -> void:
 		else:
 			for i in 700: await physics_frame
 			check(g.state == "caught", "standing still gets you caught")
-			check(g.doors.values()[0].open, "she opens the door on her way")
+			check(g.doors[Vector2i(11, 4)].open, "she opens the door on her way")
 		g.queue_free()
 		await process_frame
 	quit(1 if fails else 0)

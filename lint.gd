@@ -17,6 +17,9 @@ static func errors(level: Level) -> Array[String]:
 		if level.find(level.items[item]).size() != 1:
 			out.append(item + ": its symbol must appear exactly once")
 	out.append_array(event_errors(level))
+	for lock in level.locks:
+		if level.at(Vector2i(lock.cell[0], lock.cell[1])) != "D":
+			out.append("only a doorway can be locked: %s" % [lock.cell])
 	for room in level.rooms:
 		if not level.presets.has(room.preset):
 			out.append(room.id + ": unknown preset")
@@ -100,7 +103,7 @@ static func finishable(level: Level) -> bool:
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n: Vector2i = c + d
 			var i := slots.find(n)
-			if level.at(n) != "#" and level.at(n) != "S" and (i < 0 or not s[2] & (1 << i)):
+			if level.at(n) != "#" and level.at(n) != "S" and not level.locked(n, s[1]) and (i < 0 or not s[2] & (1 << i)):
 				next.append([n, s[1], s[2], s[3], s[4]])
 		for item in level.items:
 			if level.at(c) != level.items[item]:
