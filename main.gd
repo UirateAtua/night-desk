@@ -11,11 +11,12 @@ var pencil := false
 var anim: AnimationPlayer
 var exit_door: Node3D
 var exit_body: Node3D
-var bob := 0.0
+var doors := {}  # cell -> Door
+var door_wait := 0.0
+var reading := false
 var reverb := AudioEffectReverb.new()
-var player: CharacterBody3D
+var player: Player
 var cam: Camera3D
-var torch: SpotLight3D
 var enemy: Node3D
 var walls := {}  # id -> {body, drawn}
 var lines := 0
@@ -25,12 +26,14 @@ var enemy_delay := 0.0
 var rub_time := 0.0
 var say_queue: Array = []
 var say_time := 0.0
-var step_time := 0.0
 var enemy_step_time := 0.0
 var subtitle: Label
 var prompt: Label
 var objective: Label
 var plan: Control
+var note: Label
+var note_panel: PanelContainer
+var breath: ProgressBar
 var sounds := {}
 
 func _ready() -> void:
@@ -55,6 +58,7 @@ func _ready() -> void:
 	for id in slots:
 		walls[id] = {"body": _wall(slots[id]), "drawn": false}
 		_set_wall(id, level.at(slots[id]) == "A")
+	_build_usables()
 	LevelBuilder.sharpen(self)
 	fire("start")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -110,26 +114,52 @@ func _dust(room: Dictionary) -> void:
 	add_child(dust)
 
 func _build_player() -> void:
-	player = CharacterBody3D.new()
-	var shape := CollisionShape3D.new()
-	shape.shape = CapsuleShape3D.new()
-	shape.shape.radius = 0.3
-	shape.shape.height = 1.7
-	shape.position.y = 0.85
-	player.add_child(shape)
-	cam = Camera3D.new()
-	cam.position.y = 1.6
-	cam.fov = 72
-	cam.current = true
-	player.add_child(cam)
-	torch = SpotLight3D.new()
-	torch.spot_range = 11
-	torch.spot_angle = 28
-	torch.light_energy = 1.8
-	cam.add_child(torch)
+	player = Player.new()
 	player.position = level.center(level.find("P")[0]) + Vector3(0, 0.05, 0)
 	player.rotation.y = deg_to_rad(-15)
 	add_child(player)
+	player.stepped.connect(_sound.bind("footstep_tile"))
+	cam = player.cam
+
+# Everything that can be aimed at: the level's items, its doors and its notes.
+func _build_usables() -> void:
+	var k := Level.CELL
+	var boxes := {  # offset from the cell centre, size, prompt
+		"phone": [Vector3(0.2, 0.95, 0.1), Vector3(0.6, 0.4, 0.5), "Answer"],
+		"key": [Vector3(0.45, 0.95, 0), Vector3(0.5, 0.4, 0.5), "Take key"],
+		"exit": [Vector3(-k / 2 + 0.25, 1.1, 0), Vector3(0.1, 2.2, 1.1), "Open door"],
+	}
+	for item in level.items:
+		var box: Array = boxes[item]
+		var at: Vector3 = level.center(level.find(level.items[item])[0]) + box[0]
+		Interactable.make(self, at, box[1], box[2], use.bind(item),
+			func(): return not level.matching("use:" + item, flags).is_empty())
+	for c in level.find("D"):
+		var across := level.at(c + Vector2i.LEFT) != "#"
+		doors[c] = Door.make(self, level.center(c), c, PI / 2 if across else 0.0, toggle_door.bind(c))
+	for paper in get_tree().get_nodes_in_group("note"):
+		if is_ancestor_of(paper):
+			var at: Vector3 = paper.transform * LevelBuilder.bounds(paper).get_center()
+			Interactable.make(self, at + Vector3(0, 0.08, 0), Vector3(0.55, 0.2, 0.55), "Read", read_note.bind(paper.get_meta("note")))
+
+func toggle_door(c: Vector2i) -> void:
+	var door: Door = doors[c]
+	if door.open and (level.cell_of(player.position) == c or (enemy.visible and level.cell_of(enemy.position) == c)):
+		say(["Something is in the way."])
+		return
+	door.set_open(not door.open)
+	_sound("door_clunk", false, door.position + Vector3(0, 1, 0))
+
+func read_note(text: String) -> void:
+	reading = true
+	player.frozen = true
+	note.text = text + "\n\n[E] Close"
+	note_panel.visible = true
+
+func close_note() -> void:
+	reading = false
+	player.frozen = plan_open
+	note_panel.visible = false
 
 func _build_enemy() -> void:
 	enemy = LevelBuilder.model(self, "patient", level.center(level.find("E")[0]))
@@ -167,6 +197,33 @@ func _build_ui() -> void:
 	plan.gui_input.connect(_plan_input)
 	for n in [plan, objective, prompt, subtitle]:
 		layer.add_child(n)
+	note_panel = PanelContainer.new()
+	note_panel.visible = false
+	note_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sheet := StyleBoxFlat.new()
+	sheet.bg_color = Color("e8dcb6")
+	sheet.set_content_margin_all(40)
+	note_panel.add_theme_stylebox_override("panel", sheet)
+	note = Label.new()
+	note.custom_minimum_size = Vector2(440, 0)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 22)
+	note.add_theme_color_override("font_color", Color("1c120d"))
+	note_panel.add_child(note)
+	layer.add_child(note_panel)
+	note_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	note_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	note_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	breath = ProgressBar.new()
+	breath.show_percentage = false
+	breath.max_value = 1.0
+	breath.step = 0.0
+	breath.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	breath.offset_left = -90
+	breath.offset_right = 90
+	breath.offset_top = -28
+	breath.offset_bottom = -20
+	layer.add_child(breath)
 
 func _to_plan(cells: Vector2) -> Vector2:
 	var grid := Vector2(level.grid[0].length(), level.grid.size())
@@ -278,66 +335,51 @@ func _run(action: Dictionary) -> void:
 		state = "escaped"
 		objective.text = action.win
 
-# The usable item in front of the player that has something to do.
-func target() -> String:
-	if state in ["caught", "escaped"]:
-		return ""
-	var eye := cam.global_position
-	var forward := -cam.global_basis.z
-	for item in level.items:
-		var at := level.center(level.find(level.items[item])[0]) + Vector3(0, 0.95, 0)
-		if item == "exit":
-			at.x -= Level.CELL / 2 - 0.15
-		var to := at - eye
-		if to.length() < 2.4 and forward.dot(to.normalized()) > 0.75 and not level.matching("use:" + item, flags).is_empty():
-			return item
-	return ""
+# The usable thing the player is aiming at, or null.
+func target() -> Interactable:
+	if state in ["caught", "escaped"] or reading or plan_open:
+		return null
+	var it := player.aimed()
+	return it if it != null and it.can_use() else null
 
 func interact() -> void:
-	var item := target()
-	if item != "":
-		use(item)
+	if reading:
+		close_note()
+		return
+	var it := target()
+	if it != null:
+		it.use()
 
 func set_plan(open: bool) -> void:
 	plan_open = open
+	player.frozen = open or reading
 	plan.visible = open
 	plan.queue_redraw()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		player.rotate_y(-event.relative.x * 0.0025)
-		cam.rotation.x = clampf(cam.rotation.x - event.relative.y * 0.0025, -1.4, 1.4)
+		player.look(event.relative)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_R: get_tree().reload_current_scene()
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_ESCAPE:
+				if reading: close_note()
+				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_Q:
-				if pencil: set_plan(not plan_open)
+				if pencil and not reading: set_plan(not plan_open)
 			KEY_E:
 				if not plan_open: interact()
-			KEY_F: torch.visible = not torch.visible
+			KEY_F: player.torch.visible = not player.torch.visible
 	if event is InputEventMouseButton and event.pressed and not plan_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
 	if state in ["caught", "escaped"]:
 		if plan_open: set_plan(false)
+		if reading: close_note()
 		return
-	var dir := Vector3.ZERO
-	if not plan_open:  # reading the plan roots you to the spot
-		var x := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-		var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
-		dir = (player.basis * Vector3(x, 0, z)).normalized()
-	player.velocity = dir * (3.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.3)
-	player.move_and_slide()
-	# Head bob while walking, slow breathing when still.
-	bob += delta * (9.0 if dir != Vector3.ZERO else 1.6)
-	cam.position.y = 1.6 + sin(bob) * (0.035 if dir != Vector3.ZERO else 0.008)
-	step_time -= delta
-	if dir != Vector3.ZERO and step_time <= 0:
-		_sound("footstep_tile")
-		step_time = 0.55
+	player.move(delta)
 	if state == "hunted":
 		_hunt(delta)
 
@@ -365,6 +407,14 @@ func _hunt(delta: float) -> void:
 						_sound("pencil_erase", false, enemy.position)
 			return
 		goal = level.center(route[0])
+		if doors.has(route[0]) and not doors[route[0]].open:
+			toggle_door(route[0])
+			door_wait = 1.0
+	door_wait -= delta
+	if door_wait > 0:
+		if anim.current_animation != "idle":
+			anim.play("idle")
+		return
 	if goal.distance_to(enemy.position) > 0.01:
 		if anim.current_animation != "walk":
 			anim.play("walk")
@@ -392,8 +442,11 @@ func _process(delta: float) -> void:
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
 		say_time = 3.2
-	var t := target()
-	prompt.text = "" if plan_open else {"phone": "[E] Answer", "key": "[E] Take key", "exit": "[E] Open door"}.get(t, "[E] Use" if t != "" else "")
+	var it := target()
+	prompt.text = "" if it == null else "[E] " + it.prompt
+	breath.value = player.stamina
+	breath.visible = player.stamina < 1.0
+	breath.modulate = Color("8c1d14") if player.winded else Color("cfb785")
 
 func _enter_room(room: Dictionary) -> void:
 	room_id = room.id

@@ -6,12 +6,65 @@ func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
 	if not ok: fails += 1
 
+# Stands at `from` metres from a cell centre and looks at a point.
+func aim(game: Node, from: Vector3, at: Vector3) -> String:
+	game.player.position = from
+	var to := at - (from + Vector3(0, 1.6, 0))
+	game.player.rotation.y = atan2(-to.x, -to.z)
+	game.cam.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	await physics_frame
+	await physics_frame
+	var it: Interactable = game.target()
+	return "" if it == null else it.prompt
+
+func interactions() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	var l: Level = g.level
+	var desk := l.center(l.find("T")[0])
+	var phone := desk + Vector3(0.2, 0.92, 0.1)
+	check(await aim(g, desk + Vector3(0, 0, 1.2), phone) == "Answer", "aiming at the phone offers to answer it")
+	check(await aim(g, desk + Vector3(0, 0, 1.2), phone + Vector3(0, 1.5, 0)) == "", "looking above it offers nothing")
+
+	var paper: Node3D = get_first_node_in_group("note")
+	var at: Vector3 = paper.position + Vector3(0, 0.02, 0)
+	check(await aim(g, at + Vector3(1.0, -at.y, 0), at) == "Read", "the note can be aimed at")
+	g.interact()
+	check(g.reading and g.player.frozen, "reading holds you still")
+	g.interact()
+	check(not g.reading and not g.player.frozen, "E puts the note down")
+
+	var c: Vector2i = l.find("D")[0]
+	var near := l.center(c) + Vector3(-1.4, 0, 0)
+	var middle := l.center(c) + Vector3(0, 1.1, 0)
+	check(await aim(g, near, middle) == "Open door", "a shut door offers to open")
+	check(g.player.test_move(g.player.transform, Vector3(2.4, 0, 0)), "a shut door blocks the way")
+	g.interact()
+	for i in 60: await physics_frame
+	check(g.doors[c].open and not g.player.test_move(g.player.transform, Vector3(2.4, 0, 0)), "an open door lets you through")
+	g.toggle_door(c)
+	for i in 60: await physics_frame
+
+	var p: Player = g.player
+	for i in 300: p.sprint(true, 1.0 / 60.0)
+	check(p.winded and not p.sprint(true, 1.0 / 60.0), "sprinting runs out")
+	for i in 180: p.sprint(false, 1.0 / 60.0)
+	check(not p.winded and p.sprint(true, 1.0 / 60.0), "rest brings it back")
+	g.queue_free()
+	await process_frame
+
 # Walks the player between cell centres at running speed while the game ticks.
 func go(game: Node, cells: Array) -> void:
 	for c in cells:
 		var goal: Vector3 = game.level.center(c)
 		goal.y = game.player.position.y
+		var ticks := 0
 		while game.player.position.distance_to(goal) > 0.05 and game.state != "caught":
+			ticks += 1
+			if ticks > 900:
+				check(false, "the walk to %s is blocked" % c)
+				return
 			game.player.position = game.player.position.move_toward(goal, 3.6 / 60.0)
 			await physics_frame
 
@@ -37,6 +90,8 @@ func _initialize() -> void:
 	check(fx != null and fx.layer == 1, "the VHS filter is an autoload, above any scene")
 	check(root.scaling_3d_mode == Viewport.SCALING_3D_MODE_NEAREST, "3D is upscaled with nearest filtering")
 
+	await interactions()
+
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()
 		root.add_child(g)
@@ -45,7 +100,12 @@ func _initialize() -> void:
 		g.use("phone")
 		check(not g.toggle_wall("B"), "no line to draw with at first")
 		check(g.toggle_wall("A") and g.lines == 1, "erasing frees a line")
+		var door: Vector2i = g.level.find("D")[0]
+		g.toggle_door(door)
+		await physics_frame
 		await go(g, [Vector2i(4, 4), Vector2i(12, 4)])
+		if not use_wall:
+			g.toggle_door(door)  # shut it behind you
 		g.use("key")
 		if use_wall:
 			check(g.toggle_wall("B"), "her doorway can be drawn shut")
@@ -56,6 +116,7 @@ func _initialize() -> void:
 		else:
 			for i in 700: await physics_frame
 			check(g.state == "caught", "standing still gets you caught")
+			check(g.doors.values()[0].open, "she opens the door on her way")
 		g.queue_free()
 		await process_frame
 	quit(1 if fails else 0)

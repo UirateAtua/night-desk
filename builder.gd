@@ -147,5 +147,8 @@ static func _prop(root: Node3D, level: Level, prop: Dictionary) -> void:
 	var toward := Vector3(0, 0, -1).rotated(Vector3.UP, turn).round()
 	var reach := maxf(b.position.dot(toward), b.end.dot(toward))
 	node.position = level.center(Vector2i(prop.cell[0], prop.cell[1])) + toward * (Level.CELL / 2 - reach) + Vector3(0, info.get("y", 0.0), 0)
+	if prop.has("text"):  # readable; main.gd makes it usable
+		node.set_meta("note", prop.text)
+		node.add_to_group("note", true)
 	if info.get("solid", false):
 		box(root, node.position + b.get_center(), b.size, null)

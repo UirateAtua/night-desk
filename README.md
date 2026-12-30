@@ -4,8 +4,8 @@ A short first-person horror opening, made with Godot 4.8.
 
 Answer the phone, rub out the wall, get the stair key from records, and get back out.
 
-- WASD move, Shift run, mouse look
-- E use, F flashlight, R restart, Esc frees the mouse
+- WASD move, Shift run (limited stamina), mouse look
+- E use, open doors, read notes; F flashlight, R restart, Esc frees the mouse
 - Q opens the pencil plan. Click a line to draw or erase it. You can't move while reading it.
 
 Open `project.godot` in Godot and press F5. Test: `godot --headless --import`, then `godot --headless -s tests/run.gd`.
