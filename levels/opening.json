@@ -1,0 +1,21 @@
+{
+  "grid": [
+    "###############",
+    "########E######",
+    "#....###.###..#",
+    "#.T..###b###..#",
+    "#X...A.......K#",
+    "#.P..#######..#",
+    "###############"
+  ],
+  "rooms": [
+    {"id": "reception", "rect": [1, 2, 4, 4], "preset": "office_night", "sound": "ambient_drone", "lights": [[3, 3]]},
+    {"id": "corridor", "rect": [6, 4, 6, 1], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[9, 4]]},
+    {"id": "her_room", "rect": [8, 1, 1, 3], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[8, 1]]},
+    {"id": "records", "rect": [12, 2, 2, 4], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[13, 3]]}
+  ],
+  "props": [
+    {"id": "lockers", "cell": [4, 2]},
+    {"id": "papers", "cell": [1, 2]}
+  ]
+}

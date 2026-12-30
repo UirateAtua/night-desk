@@ -10,4 +10,4 @@ Answer the phone, rub out the wall, get the stair key from records, and get back
 
 Open `project.godot` in Godot and press F5. Test: `godot --headless --import`, then `godot --headless -s tests/run.gd`.
 
-Visuals are placeholder shapes. Sounds come from the earlier `stushevatsya` project.
+Levels are text files in `levels/`; see `AGENTS.md`. Visuals are placeholder shapes. Sounds come from the earlier `stushevatsya` project.

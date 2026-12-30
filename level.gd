@@ -1,0 +1,68 @@
+class_name Level
+extends RefCounted
+# Reads a text level. One grid cell is CELL metres. See AGENTS.md for the rules.
+
+const CELL := 2.0
+# '#' solid, '.' floor, P start, T phone desk, K key, X exit, E enemy,
+# A = pencil wall that starts drawn, b = pencil wall that starts empty.
+const SYMBOLS := "#.PTKXEAb"
+const PROPS := ["lockers", "papers"]
+
+var grid: Array
+var rooms: Array
+var props: Array
+var presets: Dictionary
+
+static func read(path: String) -> Level:
+	var level := Level.new()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	level.grid = data.grid
+	level.rooms = data.rooms
+	level.props = data.props
+	level.presets = JSON.parse_string(FileAccess.get_file_as_string("res://levels/presets.json"))
+	return level
+
+func at(c: Vector2i) -> String:
+	if c.y < 0 or c.y >= grid.size() or c.x < 0 or c.x >= grid[c.y].length():
+		return "#"
+	return grid[c.y][c.x]
+
+func find(symbol: String) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for y in grid.size():
+		for x in grid[y].length():
+			if grid[y][x] == symbol:
+				found.append(Vector2i(x, y))
+	return found
+
+func center(c: Vector2i) -> Vector3:
+	return Vector3((c.x + 0.5) * CELL, 0, (c.y + 0.5) * CELL)
+
+func cell_of(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+
+func room_at(c: Vector2i) -> Dictionary:
+	for room in rooms:
+		var r: Array = room.rect
+		if Rect2i(r[0], r[1], r[2], r[3]).has_point(c):
+			return room
+	return {}
+
+# Shortest walk from a to b as a list of cells (without a). Empty if blocked.
+func path(a: Vector2i, b: Vector2i, blocked: Array) -> Array:
+	var from := {a: a}
+	var queue: Array[Vector2i] = [a]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if c == b:
+			var out := []
+			while c != a:
+				out.push_front(c)
+				c = from[c]
+			return out
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if not from.has(n) and at(n) != "#" and not blocked.has(n):
+				from[n] = c
+				queue.append(n)
+	return []

@@ -2,14 +2,14 @@ extends Node3D
 # The opening of Night Desk: answer, redraw, take the stair key, get out.
 
 const H := 3.0
-# Walkable floor, in metres on the X/Z plane.
-const ROOMS := [Rect2(-4, -4, 8, 8), Rect2(4, -1, 14, 2), Rect2(18, -3, 5, 6), Rect2(10, -5, 2, 4)]
-# Pencil walls you can draw or erase. A: reception doorway. B: her doorway.
-const SLOTS := {"A": Rect2(4.0, -1, 0.25, 2), "B": Rect2(10, -1.25, 2, 0.25)}
-const PHONE := Vector3(-1.0, 0.95, -1.6)
-const KEY := Vector3(21.8, 0.9, 0)
-const EXIT := Vector3(-3.9, 1.0, 0)
 
+var level: Level
+var slots := {}  # "A", "B" -> grid cell
+var phone_pos: Vector3
+var key_pos: Vector3
+var exit_pos: Vector3
+var env: Environment
+var room_id := ""
 var player: CharacterBody3D
 var cam: Camera3D
 var torch: SpotLight3D
@@ -20,7 +20,6 @@ var state := "ringing"  # ringing, survey, hunted, caught, escaped
 var plan_open := false
 var enemy_delay := 0.0
 var rub_time := 0.0
-var trail: Array[Vector3] = []
 var say_queue: Array = []
 var say_time := 0.0
 var step_time := 0.0
@@ -32,15 +31,19 @@ var plan: Control
 var sounds := {}
 
 func _ready() -> void:
+	level = Level.read("res://levels/opening.json")
+	for problem in Lint.errors(level):
+		push_error("level: " + problem)
+	var cells := level.find("A") + level.find("b")
+	for i in cells.size():
+		slots["AB"[i]] = cells[i]
 	_build_world()
 	_build_player()
 	_build_enemy()
 	_build_ui()
-	for id in SLOTS:
-		walls[id] = {"body": _box(SLOTS[id], 0, H, Color(0.55, 0.52, 0.42)), "drawn": false}
-	_set_wall("A", true)
-	_set_wall("B", false)
-	_sound("ambient_drone", true)
+	for id in slots:
+		walls[id] = {"body": _wall(slots[id]), "drawn": false}
+		_set_wall(id, level.at(slots[id]) == "A")
 	_sound("phone_ring", true)
 	objective.text = "Answer the phone."
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -71,51 +74,71 @@ func _box(r: Rect2, y: float, height: float, color: Color, solid := true, glow :
 	add_child(body)
 	return body
 
-func is_floor(p: Vector2) -> bool:
-	return ROOMS.any(func(r): return r.has_point(p))
+# A pencil wall is a thin slab across whichever way the passage runs.
+func _wall(c: Vector2i) -> Node3D:
+	var p := level.center(c)
+	var across := level.at(c + Vector2i.LEFT) != "#"
+	var size := Vector2(0.25, Level.CELL) if across else Vector2(Level.CELL, 0.25)
+	return _box(Rect2(Vector2(p.x, p.z) - size / 2, size), 0, H, Color(0.55, 0.52, 0.42))
 
 func _build_world() -> void:
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.25, 0.3, 0.4)
-	env.ambient_light_energy = 0.25
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.01, 0.015, 0.02)
-	env.fog_density = 0.06
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	# Floor and ceiling tiles; a wall goes on every edge that borders solid ground.
-	for x in range(-4, 23):
-		for z in range(-5, 4):
-			var c := Vector2(x + 0.5, z + 0.5)
-			if not is_floor(c):
+	var k := Level.CELL
+	for y in level.grid.size():
+		for x in level.grid[y].length():
+			var c := Vector2i(x, y)
+			if level.at(c) == "#":
 				continue
-			var shade := 0.16 if (x + z) % 2 == 0 else 0.13
-			_box(Rect2(x, z, 1, 1), -0.2, 0.2, Color(shade, shade, shade * 0.9))
-			_box(Rect2(x, z, 1, 1), H, 0.2, Color(0.1, 0.1, 0.1), false)
-			var paint := Color(0.2, 0.27, 0.24) if x < 4 else Color(0.27, 0.25, 0.2)
-			if not is_floor(c + Vector2.LEFT): _box(Rect2(x - 0.2, z, 0.2, 1), 0, H, paint)
-			if not is_floor(c + Vector2.RIGHT): _box(Rect2(x + 1, z, 0.2, 1), 0, H, paint)
-			if not is_floor(c + Vector2.UP): _box(Rect2(x, z - 0.2, 1, 0.2), 0, H, paint)
-			if not is_floor(c + Vector2.DOWN): _box(Rect2(x, z + 1, 1, 0.2), 0, H, paint)
+			var room := level.room_at(c)
+			var look: Dictionary = level.presets[room.get("preset", "hallway_dim")]
+			var shade := 1.0 if (x + y) % 2 == 0 else 0.8
+			_box(Rect2(x * k, y * k, k, k), -0.2, 0.2, Color(look.floor) * shade)
+			_box(Rect2(x * k, y * k, k, k), H, 0.2, Color(0.1, 0.1, 0.1), false)
+			var paint := Color(look.wall)
+			if level.at(c + Vector2i.LEFT) == "#": _box(Rect2(x * k - 0.2, y * k, 0.2, k), 0, H, paint)
+			if level.at(c + Vector2i.RIGHT) == "#": _box(Rect2((x + 1) * k, y * k, 0.2, k), 0, H, paint)
+			if level.at(c + Vector2i.UP) == "#": _box(Rect2(x * k, y * k - 0.2, k, 0.2), 0, H, paint)
+			if level.at(c + Vector2i.DOWN) == "#": _box(Rect2(x * k, (y + 1) * k, k, 0.2), 0, H, paint)
+	for room in level.rooms:
+		var look: Dictionary = level.presets[room.preset]
+		for cell in room.lights:
+			_light(level.center(Vector2i(cell[0], cell[1])) + Vector3(0, 2.6, 0), Color(look.light), look.energy, 6)
+	_furnish()
+
+func _furnish() -> void:
 	var wood := Color(0.24, 0.14, 0.08)
-	_box(Rect2(-2.2, -2.2, 2.4, 1.0), 0, 0.85, wood)  # desk
-	_box(Rect2(-1.2, -1.75, 0.35, 0.25), 0.85, 0.14, Color(0.5, 0.05, 0.04), false)  # phone
-	_box(Rect2(-1.9, -1.9, 0.4, 0.3), 0.86, 0.01, Color(0.75, 0.72, 0.6), false)  # paperwork
-	_box(Rect2(-0.5, -2.0, 0.15, 0.15), 0.85, 0.45, Color(1.0, 0.7, 0.35), false, true)  # lamp
-	for i in 4:
-		_box(Rect2(-3.9, 1.2 + i * 0.65, 0.6, 0.6), 0, 1.9, Color(0.17, 0.2, 0.2))  # lockers
-	_box(Rect2(-4.0, -0.7, 0.08, 1.4), 0, 2.2, Color(0.1, 0.07, 0.05), false)  # exit door
-	_box(Rect2(-3.95, -0.25, 0.05, 0.5), 2.35, 0.18, Color(0.9, 0.1, 0.05), false, true)
-	_box(Rect2(21.6, -0.5, 0.7, 1.0), 0, 0.8, wood)  # records table
-	_box(Rect2(21.7, -0.1, 0.25, 0.12), 0.8, 0.06, Color(1.0, 0.8, 0.2), false, true)  # key
-	_light(Vector3(-0.4, 1.5, -1.7), Color(1.0, 0.65, 0.3), 1.6, 6)
-	_light(Vector3(-3.4, 2.4, 0), Color(1.0, 0.1, 0.05), 0.8, 4)
-	_light(Vector3(12.5, 2.8, 0), Color(0.6, 0.75, 0.7), 0.6, 5)
-	_light(Vector3(20.5, 2.6, 0), Color(0.7, 0.7, 0.55), 1.0, 6)
+	var desk := level.center(level.find("T")[0])
+	_prop(desk, Vector3(0, 0, 0), Vector3(1.6, 0.85, 0.8), wood, true)
+	_prop(desk, Vector3(0.2, 0.85, 0.1), Vector3(0.35, 0.14, 0.25), Color(0.5, 0.05, 0.04))
+	_prop(desk, Vector3(0.6, 0.85, -0.2), Vector3(0.15, 0.45, 0.15), Color(1.0, 0.7, 0.35), false, true)
+	_light(desk + Vector3(0.6, 1.5, 0), Color(1.0, 0.65, 0.3), 1.0, 5)
+	phone_pos = desk + Vector3(0.2, 0.95, 0.1)
+	var table := level.center(level.find("K")[0])
+	_prop(table, Vector3(0.5, 0, 0), Vector3(0.7, 0.8, 1.0), wood, true)
+	_prop(table, Vector3(0.4, 0.8, 0), Vector3(0.25, 0.06, 0.12), Color(1.0, 0.8, 0.2), false, true)
+	key_pos = table + Vector3(0.4, 0.9, 0)
+	var door := level.center(level.find("X")[0]) - Vector3(Level.CELL / 2, 0, 0)
+	_prop(door, Vector3(0.05, 0, 0), Vector3(0.08, 2.2, 1.4), Color(0.1, 0.07, 0.05))
+	_prop(door, Vector3(0.08, 2.35, 0), Vector3(0.05, 0.18, 0.5), Color(0.9, 0.1, 0.05), false, true)
+	_light(door + Vector3(0.6, 2.4, 0), Color(1.0, 0.1, 0.05), 0.8, 4)
+	exit_pos = door + Vector3(0.1, 1.0, 0)
+	for prop in level.props:
+		var at := level.center(Vector2i(prop.cell[0], prop.cell[1]))
+		match prop.id:
+			"lockers": _prop(at, Vector3(0.6, 0, -0.6), Vector3(0.7, 1.9, 0.7), Color(0.17, 0.2, 0.2), true)
+			"papers": _prop(at, Vector3(-0.5, 0, -0.5), Vector3(0.5, 0.02, 0.4), Color(0.6, 0.58, 0.5))
+
+# size is width, height, depth; offset is from the cell centre to the prop's base.
+func _prop(base: Vector3, offset: Vector3, size: Vector3, color: Color, solid := false, glow := false) -> void:
+	var p := base + offset
+	_box(Rect2(p.x - size.x / 2, p.z - size.z / 2, size.x, size.z), p.y, size.y, color, solid, glow)
 
 func _light(pos: Vector3, color: Color, energy: float, reach: float) -> void:
 	var l := OmniLight3D.new()
@@ -142,8 +165,8 @@ func _build_player() -> void:
 	torch.spot_angle = 28
 	torch.light_energy = 1.8
 	cam.add_child(torch)
-	player.position = Vector3(1.0, 0.05, 0.8)
-	player.rotation.y = deg_to_rad(40)
+	player.position = level.center(level.find("P")[0]) + Vector3(0, 0.05, 0)
+	player.rotation.y = deg_to_rad(-15)
 	add_child(player)
 	# Low internal resolution for a grainy, old-console picture.
 	get_viewport().scaling_3d_scale = 0.4
@@ -168,7 +191,7 @@ func _build_enemy() -> void:
 		eye.position = Vector3(x, 1.93, -0.14)
 		eye.material_override = _mat(Color(0.9, 0.9, 0.8), true)
 		enemy.add_child(eye)
-	enemy.position = Vector3(11, 0, -4.3)
+	enemy.position = level.center(level.find("E")[0])
 	enemy.rotation.y = PI
 	enemy.visible = false
 	add_child(enemy)
@@ -201,29 +224,31 @@ func _build_ui() -> void:
 	for n in [plan, objective, prompt, subtitle]:
 		layer.add_child(n)
 
-func _to_plan(p: Vector2) -> Vector2:
-	return plan.size / 2 + (p - Vector2(9.5, -1)) * minf(plan.size.x / 32.0, plan.size.y / 16.0)
+func _to_plan(cells: Vector2) -> Vector2:
+	var grid := Vector2(level.grid[0].length(), level.grid.size())
+	return plan.size / 2 + (cells - grid / 2) * minf(plan.size.x / (grid.x + 2), plan.size.y / (grid.y + 3))
 
-func _plan_rect(r: Rect2) -> Rect2:
-	return Rect2(_to_plan(r.position), _to_plan(r.end) - _to_plan(r.position))
+func _plan_rect(c: Vector2i) -> Rect2:
+	return Rect2(_to_plan(c), _to_plan(c + Vector2i.ONE) - _to_plan(c))
 
 func _draw_plan() -> void:
 	var font := ThemeDB.fallback_font
 	plan.draw_rect(Rect2(Vector2.ZERO, plan.size), Color(0.85, 0.82, 0.7, 0.94))
-	for r in ROOMS:
-		plan.draw_rect(_plan_rect(r), Color(0.72, 0.7, 0.6))
+	for y in level.grid.size():
+		for x in level.grid[y].length():
+			if level.at(Vector2i(x, y)) != "#":
+				plan.draw_rect(_plan_rect(Vector2i(x, y)), Color(0.72, 0.7, 0.6))
 	for id in walls:
-		var r := _plan_rect(SLOTS[id]).grow(5)
-		plan.draw_rect(r, Color(0.1, 0.12, 0.2) if walls[id].drawn else Color(0.2, 0.3, 0.7), walls[id].drawn, -1.0 if walls[id].drawn else 2.0)
-	var me := Vector2(player.position.x, player.position.z)
-	plan.draw_circle(_to_plan(me), 7, Color(0.7, 0.1, 0.1))
+		var r := _plan_rect(slots[id]).grow(-8)
+		plan.draw_rect(r, Color(0.1, 0.12, 0.2) if walls[id].drawn else Color(0.2, 0.3, 0.7), walls[id].drawn, -1.0 if walls[id].drawn else 3.0)
+	plan.draw_circle(_to_plan(Vector2(player.position.x, player.position.z) / Level.CELL), 7, Color(0.7, 0.1, 0.1))
 	plan.draw_string(font, Vector2(30, 40), "PENCIL LINES: %d" % lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.BLACK)
-	plan.draw_string(font, Vector2(30, plan.size.y - 30), "Click a blue or black line to draw or erase it.   Q closes.", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.BLACK)
+	plan.draw_string(font, Vector2(30, plan.size.y - 30), "Click a blue or black square to draw or erase it.   Q closes.", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.BLACK)
 
 func _plan_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for id in walls:
-			if _plan_rect(SLOTS[id]).grow(24).has_point(event.position):
+			if _plan_rect(slots[id]).has_point(event.position):
 				toggle_wall(id)
 				return
 
@@ -241,9 +266,8 @@ func toggle_wall(id: String) -> bool:
 		lines += 1
 		_sound("pencil_erase")
 	else:
-		var zone: Rect2 = SLOTS[id].grow(0.35)
-		var blocked := zone.has_point(Vector2(player.position.x, player.position.z))
-		blocked = blocked or (enemy.visible and zone.has_point(Vector2(enemy.position.x, enemy.position.z)))
+		var blocked: bool = level.cell_of(player.position) == slots[id]
+		blocked = blocked or (enemy.visible and level.cell_of(enemy.position) == slots[id])
 		if lines == 0 or blocked:
 			say(["No line left." if lines == 0 else "Someone is standing on the line."])
 			return false
@@ -287,7 +311,7 @@ func take_key() -> void:
 	state = "hunted"
 	enemy.visible = true
 	enemy_delay = 4.0
-	_sound("knock", false, Vector3(11, 1, -4))
+	_sound("knock", false, level.center(level.find("E")[0]) + Vector3(0, 1, 0))
 	_sound("scare_stinger")
 	say(["Two knocks. Behind you.", "FOREMAN: Don't run past her door. Draw it shut."])
 	objective.text = "Get back to the exit in reception."
@@ -295,7 +319,7 @@ func take_key() -> void:
 func target() -> String:
 	var eye := cam.global_position
 	var forward := -cam.global_basis.z
-	for item in [["phone", PHONE], ["key", KEY], ["exit", EXIT]]:
+	for item in [["phone", phone_pos], ["key", key_pos], ["exit", exit_pos]]:
 		var to: Vector3 = item[1] - eye
 		if to.length() < 2.4 and forward.dot(to.normalized()) > 0.8:
 			if (item[0] == "phone" and state == "ringing") or (item[0] == "key" and state == "survey") or item[0] == "exit":
@@ -354,60 +378,61 @@ func _physics_process(delta: float) -> void:
 	if state == "hunted":
 		_hunt(delta)
 
-func _clear_line(a: Vector3, b: Vector3) -> bool:
-	# Sample the path so she never cuts through rock or a drawn wall.
-	var from := Vector2(a.x, a.z)
-	var to := Vector2(b.x, b.z)
-	for i in range(int(from.distance_to(to) / 0.15) + 1):
-		var p := from.move_toward(to, i * 0.15)
-		if not is_floor(p):
-			return false
-		for id in walls:
-			if walls[id].drawn and SLOTS[id].grow(0.1).has_point(p):
-				return false
-	return true
-
 func _hunt(delta: float) -> void:
 	var here := Vector3(player.position.x, 0, player.position.z)
-	if trail.is_empty() or trail[-1].distance_to(here) > 0.5:
-		trail.append(here)
 	enemy_delay -= delta
 	if enemy_delay > 0:
 		return
-	# A pencil wall holds her only for a while: she rubs it out.
-	if walls["A"].drawn or walls["B"].drawn:
-		rub_time -= delta
-		if rub_time <= 0:
-			for id in walls:
-				if walls[id].drawn:
-					_set_wall(id, false)
-					_sound("pencil_erase", false, enemy.position)
-	var goal = null
-	if _clear_line(enemy.position, here):
-		goal = here
-	else:  # follow the newest point of your trail she can reach
-		for i in range(trail.size() - 1, -1, -1):
-			if trail[i].distance_to(enemy.position) > 0.3 and _clear_line(enemy.position, trail[i]):
-				goal = trail[i]
-				break
-	if goal == null and enemy.position.z < -0.3:
-		goal = Vector3(11, 0, -0.2)  # out of her room
-	if goal != null and _clear_line(enemy.position, goal):
+	var blocked := []
+	for id in walls:
+		if walls[id].drawn:
+			blocked.append(slots[id])
+	var from := level.cell_of(enemy.position)
+	var to := level.cell_of(here)
+	var route := level.path(from, to, blocked)
+	var goal := here
+	if from != to:
+		if route.is_empty():
+			# A pencil wall holds her only for a while: she rubs it out.
+			rub_time -= delta
+			if rub_time <= 0:
+				for id in walls:
+					if walls[id].drawn:
+						_set_wall(id, false)
+						_sound("pencil_erase", false, enemy.position)
+			return
+		goal = level.center(route[0])
+	if goal.distance_to(enemy.position) > 0.01:
 		enemy.look_at(goal)
 		enemy.position = enemy.position.move_toward(goal, 2.7 * delta)
-		enemy_step_time -= delta
-		if enemy_step_time <= 0:
-			_sound("enemy_step", false, enemy.position)
-			enemy_step_time = 0.45
-	if enemy.position.distance_to(here) < 0.7:
+	enemy_step_time -= delta
+	if enemy_step_time <= 0:
+		_sound("enemy_step", false, enemy.position)
+		enemy_step_time = 0.45
+	if enemy.position.distance_to(here) < 0.8:
 		state = "caught"
 		_sound("caught")
 		objective.text = "She has you.  R to try again."
 
 func _process(delta: float) -> void:
+	var room := level.room_at(level.cell_of(player.position))
+	if not room.is_empty() and room.id != room_id:
+		_enter_room(room)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
 		say_time = 3.2
 	var t := target()
 	prompt.text = "" if plan_open else {"phone": "[E] Answer", "key": "[E] Take key", "exit": "[E] Open door"}.get(t, "")
+
+func _enter_room(room: Dictionary) -> void:
+	room_id = room.id
+	var look: Dictionary = level.presets[room.preset]
+	env.fog_light_color = Color(look.fog)
+	env.fog_density = look.fog_density
+	env.ambient_light_color = Color(look.ambient)
+	env.ambient_light_energy = look.ambient_energy
+	if sounds.has("room"):
+		sounds["room"].queue_free()
+	_sound(room.sound, true)
+	sounds["room"] = sounds[room.sound]
