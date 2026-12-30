@@ -1,21 +1,199 @@
 {
-  "grid": [
-    "###############",
-    "########E######",
-    "#....###.###..#",
-    "#.T..###b###..#",
-    "#X...A.......K#",
-    "#.P..#######..#",
-    "###############"
-  ],
-  "rooms": [
-    {"id": "reception", "rect": [1, 2, 4, 4], "preset": "office_night", "sound": "ambient_drone", "lights": [[3, 3]]},
-    {"id": "corridor", "rect": [6, 4, 6, 1], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[9, 4]]},
-    {"id": "her_room", "rect": [8, 1, 1, 3], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[8, 1]]},
-    {"id": "records", "rect": [12, 2, 2, 4], "preset": "hallway_dim", "sound": "fluorescent_buzz", "lights": [[13, 3]]}
-  ],
-  "props": [
-    {"id": "lockers", "cell": [4, 2]},
-    {"id": "papers", "cell": [1, 2]}
-  ]
+ "grid": [
+  "###############",
+  "########E######",
+  "#....###.###..#",
+  "#.T..###b###..#",
+  "#X...A.......K#",
+  "#.P..#######..#",
+  "###############"
+ ],
+ "rooms": [
+  {
+   "id": "reception",
+   "rect": [
+    1,
+    2,
+    4,
+    4
+   ],
+   "preset": "office_night",
+   "sound": "ambient_drone",
+   "lights": [
+    [
+     3,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "corridor",
+   "rect": [
+    6,
+    4,
+    6,
+    1
+   ],
+   "preset": "hallway_dim",
+   "sound": "fluorescent_buzz",
+   "lights": [
+    [
+     7,
+     4
+    ],
+    [
+     10,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "her_room",
+   "rect": [
+    8,
+    1,
+    1,
+    3
+   ],
+   "preset": "hallway_dim",
+   "sound": "water_drip",
+   "lights": [
+    [
+     8,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "records",
+   "rect": [
+    12,
+    2,
+    2,
+    4
+   ],
+   "preset": "hallway_dim",
+   "sound": "pipe_hum",
+   "lights": [
+    [
+     13,
+     3
+    ]
+   ]
+  }
+ ],
+ "props": [
+  {
+   "id": "lockers",
+   "cell": [
+    4,
+    2
+   ],
+   "side": "e"
+  },
+  {
+   "id": "papers",
+   "cell": [
+    1,
+    2
+   ],
+   "side": "w"
+  },
+  {
+   "id": "poster",
+   "cell": [
+    2,
+    2
+   ],
+   "side": "n"
+  },
+  {
+   "id": "monitor",
+   "cell": [
+    4,
+    5
+   ],
+   "side": "s"
+  },
+  {
+   "id": "pipes",
+   "cell": [
+    7,
+    4
+   ],
+   "side": "s"
+  },
+  {
+   "id": "pipes",
+   "cell": [
+    9,
+    4
+   ],
+   "side": "s"
+  },
+  {
+   "id": "pipes",
+   "cell": [
+    11,
+    4
+   ],
+   "side": "s"
+  },
+  {
+   "id": "stain",
+   "cell": [
+    10,
+    4
+   ],
+   "side": "n"
+  },
+  {
+   "id": "chair",
+   "cell": [
+    8,
+    1
+   ],
+   "side": "n"
+  },
+  {
+   "id": "stain",
+   "cell": [
+    8,
+    2
+   ],
+   "side": "w"
+  },
+  {
+   "id": "shelves",
+   "cell": [
+    12,
+    2
+   ],
+   "side": "n"
+  },
+  {
+   "id": "shelves",
+   "cell": [
+    13,
+    2
+   ],
+   "side": "e"
+  },
+  {
+   "id": "shelves",
+   "cell": [
+    12,
+    5
+   ],
+   "side": "s"
+  },
+  {
+   "id": "papers",
+   "cell": [
+    13,
+    5
+   ],
+   "side": "e"
+  }
+ ]
 }

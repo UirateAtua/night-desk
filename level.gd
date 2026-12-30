@@ -6,7 +6,6 @@ const CELL := 2.0
 # '#' solid, '.' floor, P start, T phone desk, K key, X exit, E enemy,
 # A = pencil wall that starts drawn, b = pencil wall that starts empty.
 const SYMBOLS := "#.PTKXEAb"
-const PROPS := ["lockers", "papers"]
 
 var grid: Array
 var rooms: Array

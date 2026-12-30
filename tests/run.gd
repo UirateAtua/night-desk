@@ -25,7 +25,7 @@ func _initialize() -> void:
 	level.grid[4] = level.grid[4].replace("A", "b")
 	check(Lint.finishable(level), "lint accepts an open pencil doorway")
 	level.grid = good
-	level.props = [{"id": "piano", "cell": [1, 2]}]
+	level.props = [{"id": "piano", "cell": [1, 2], "side": "w"}]
 	check(not Lint.errors(level).is_empty(), "lint rejects a prop outside the kit")
 
 	for use_wall in [false, true]:

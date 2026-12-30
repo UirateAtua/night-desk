@@ -20,9 +20,20 @@ static func errors(level: Level) -> Array[String]:
 			out.append(room.id + ": needs 1 to 3 lights")
 		if not ResourceLoader.exists("res://audio/%s.wav" % room.get("sound", "")):
 			out.append(room.id + ": needs a sound that exists")
+	var dressed := {}
 	for prop in level.props:
-		if not Level.PROPS.has(prop.id):
+		if not Kit.PROPS.has(prop.id):
 			out.append("prop not in kit: " + prop.id)
+			continue
+		var c := Vector2i(prop.cell[0], prop.cell[1])
+		var sides := {"n": Vector2i.UP, "s": Vector2i.DOWN, "w": Vector2i.LEFT, "e": Vector2i.RIGHT}
+		if level.at(c) == "#" or not sides.has(prop.side) or level.at(c + sides[prop.side]) != "#":
+			out.append("%s at %s must stand on floor against a wall" % [prop.id, c])
+		dressed[level.room_at(c).get("id", "")] = true
+	for room in level.rooms:
+		if not dressed.has(room.id):
+			out.append(room.id + ": needs at least one prop")
+	out.append_array(texture_errors())
 	for y in level.grid.size():
 		for x in level.grid[y].length():
 			var c := Vector2i(x, y)
@@ -30,6 +41,24 @@ static func errors(level: Level) -> Array[String]:
 				out.append("floor outside any room at %s" % c)
 	if out.is_empty() and not finishable(level):
 		out.append("cannot reach phone, then key, then exit")
+	return out
+
+# Textures must be small and use only the palette.
+static func texture_errors() -> Array[String]:
+	var out: Array[String] = []
+	var palette := {}
+	for hex in JSON.parse_string(FileAccess.get_file_as_string("res://levels/palette.json")):
+		palette[Color(hex).to_html(false)] = true
+	for file in DirAccess.get_files_at("res://textures"):
+		if not file.ends_with(".png"):
+			continue
+		var image := Image.load_from_file(ProjectSettings.globalize_path("res://textures/" + file))
+		if maxi(image.get_width(), image.get_height()) > 128:
+			out.append(file + ": larger than 128 px")
+		for y in image.get_height():
+			for x in image.get_width():
+				if not palette.has(image.get_pixel(x, y).to_html(false)) and not out.has(file + ": off palette"):
+					out.append(file + ": off palette")
 	return out
 
 # Searches every mix of position, progress, drawn walls and spare pencil lines.

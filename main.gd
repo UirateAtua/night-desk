@@ -10,6 +10,10 @@ var key_pos: Vector3
 var exit_pos: Vector3
 var env: Environment
 var room_id := ""
+var lamps: Array = []  # [light, base energy, flicker chance]
+var materials := {}
+var bob := 0.0
+var reverb := AudioEffectReverb.new()
 var player: CharacterBody3D
 var cam: Camera3D
 var torch: SpotLight3D
@@ -37,6 +41,14 @@ func _ready() -> void:
 	var cells := level.find("A") + level.find("b")
 	for i in cells.size():
 		slots["AB"[i]] = cells[i]
+	var bus := AudioServer.get_bus_index("World")
+	if bus < 0:
+		AudioServer.add_bus()
+		bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, "World")
+	else:
+		AudioServer.remove_bus_effect(bus, 0)
+	AudioServer.add_bus_effect(bus, reverb)
 	_build_world()
 	_build_player()
 	_build_enemy()
@@ -48,23 +60,35 @@ func _ready() -> void:
 	objective.text = "Answer the phone."
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _mat(color: Color, glow := false) -> StandardMaterial3D:
+# A look is a texture name, a plain Color, or "#rrggbb" for a glowing surface.
+func _mat(look) -> StandardMaterial3D:
+	if materials.has(look):
+		return materials[look]
 	var m := StandardMaterial3D.new()
-	m.albedo_color = color
 	m.roughness = 0.95
-	if glow:
+	if look is Color:
+		m.albedo_color = look
+	elif look.begins_with("#"):
+		m.albedo_color = Color(look)
 		m.emission_enabled = true
-		m.emission = color
+		m.emission = Color(look)
+	else:
+		m.albedo_texture = load("res://textures/%s.png" % look)
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	materials[look] = m
 	return m
 
-func _box(r: Rect2, y: float, height: float, color: Color, solid := true, glow := false) -> Node3D:
+func _box(r: Rect2, y: float, height: float, look, solid := true) -> Node3D:
 	var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
 	body.position = Vector3(r.get_center().x, y + height / 2, r.get_center().y)
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(r.size.x, height, r.size.y)
 	mesh.mesh = box
-	mesh.material_override = _mat(color, glow)
+	mesh.material_override = _mat(look)
 	body.add_child(mesh)
 	if solid:
 		var shape := CollisionShape3D.new()
@@ -79,7 +103,7 @@ func _wall(c: Vector2i) -> Node3D:
 	var p := level.center(c)
 	var across := level.at(c + Vector2i.LEFT) != "#"
 	var size := Vector2(0.25, Level.CELL) if across else Vector2(Level.CELL, 0.25)
-	return _box(Rect2(Vector2(p.x, p.z) - size / 2, size), 0, H, Color(0.55, 0.52, 0.42))
+	return _box(Rect2(Vector2(p.x, p.z) - size / 2, size), 0, H, "paper")
 
 func _build_world() -> void:
 	env = Environment.new()
@@ -98,10 +122,9 @@ func _build_world() -> void:
 				continue
 			var room := level.room_at(c)
 			var look: Dictionary = level.presets[room.get("preset", "hallway_dim")]
-			var shade := 1.0 if (x + y) % 2 == 0 else 0.8
-			_box(Rect2(x * k, y * k, k, k), -0.2, 0.2, Color(look.floor) * shade)
-			_box(Rect2(x * k, y * k, k, k), H, 0.2, Color(0.1, 0.1, 0.1), false)
-			var paint := Color(look.wall)
+			_box(Rect2(x * k, y * k, k, k), -0.2, 0.2, look.floor)
+			_box(Rect2(x * k, y * k, k, k), H, 0.2, "ceiling", false)
+			var paint: String = look.wall
 			if level.at(c + Vector2i.LEFT) == "#": _box(Rect2(x * k - 0.2, y * k, 0.2, k), 0, H, paint)
 			if level.at(c + Vector2i.RIGHT) == "#": _box(Rect2((x + 1) * k, y * k, 0.2, k), 0, H, paint)
 			if level.at(c + Vector2i.UP) == "#": _box(Rect2(x * k, y * k - 0.2, k, 0.2), 0, H, paint)
@@ -109,44 +132,70 @@ func _build_world() -> void:
 	for room in level.rooms:
 		var look: Dictionary = level.presets[room.preset]
 		for cell in room.lights:
-			_light(level.center(Vector2i(cell[0], cell[1])) + Vector3(0, 2.6, 0), Color(look.light), look.energy, 6)
+			var at := level.center(Vector2i(cell[0], cell[1])) + Vector3(0, 2.6, 0)
+			lamps.append([_light(at, Color(look.light), look.energy, 6), look.energy, look.flicker])
+			_box(Rect2(at.x - 0.35, at.z - 0.1, 0.7, 0.2), H - 0.08, 0.06, "#" + look.light, false)
+		_dust(room)
 	_furnish()
 
 func _furnish() -> void:
-	var wood := Color(0.24, 0.14, 0.08)
+	var wood := "wood"
 	var desk := level.center(level.find("T")[0])
 	_prop(desk, Vector3(0, 0, 0), Vector3(1.6, 0.85, 0.8), wood, true)
-	_prop(desk, Vector3(0.2, 0.85, 0.1), Vector3(0.35, 0.14, 0.25), Color(0.5, 0.05, 0.04))
-	_prop(desk, Vector3(0.6, 0.85, -0.2), Vector3(0.15, 0.45, 0.15), Color(1.0, 0.7, 0.35), false, true)
+	_prop(desk, Vector3(0.2, 0.85, 0.1), Vector3(0.35, 0.14, 0.25), "#4a1210")
+	_prop(desk, Vector3(0.6, 0.85, -0.2), Vector3(0.15, 0.45, 0.15), "#ffd27a")
 	_light(desk + Vector3(0.6, 1.5, 0), Color(1.0, 0.65, 0.3), 1.0, 5)
 	phone_pos = desk + Vector3(0.2, 0.95, 0.1)
 	var table := level.center(level.find("K")[0])
 	_prop(table, Vector3(0.5, 0, 0), Vector3(0.7, 0.8, 1.0), wood, true)
-	_prop(table, Vector3(0.4, 0.8, 0), Vector3(0.25, 0.06, 0.12), Color(1.0, 0.8, 0.2), false, true)
+	_prop(table, Vector3(0.4, 0.8, 0), Vector3(0.25, 0.06, 0.12), "#ffd27a")
 	key_pos = table + Vector3(0.4, 0.9, 0)
 	var door := level.center(level.find("X")[0]) - Vector3(Level.CELL / 2, 0, 0)
-	_prop(door, Vector3(0.05, 0, 0), Vector3(0.08, 2.2, 1.4), Color(0.1, 0.07, 0.05))
-	_prop(door, Vector3(0.08, 2.35, 0), Vector3(0.05, 0.18, 0.5), Color(0.9, 0.1, 0.05), false, true)
+	_prop(door, Vector3(0.05, 0, 0), Vector3(0.08, 2.2, 1.4), "rust")
+	_prop(door, Vector3(0.08, 2.35, 0), Vector3(0.05, 0.18, 0.5), "#8c1d14")
 	_light(door + Vector3(0.6, 2.4, 0), Color(1.0, 0.1, 0.05), 0.8, 4)
 	exit_pos = door + Vector3(0.1, 1.0, 0)
 	for prop in level.props:
 		var at := level.center(Vector2i(prop.cell[0], prop.cell[1]))
-		match prop.id:
-			"lockers": _prop(at, Vector3(0.6, 0, -0.6), Vector3(0.7, 1.9, 0.7), Color(0.17, 0.2, 0.2), true)
-			"papers": _prop(at, Vector3(-0.5, 0, -0.5), Vector3(0.5, 0.02, 0.4), Color(0.6, 0.58, 0.5))
+		var turn: float = Kit.SIDES[prop.side]
+		for part in Kit.PROPS[prop.id]:
+			var size: Vector3 = part[1].rotated(Vector3.UP, turn).abs()
+			_prop(at, part[0].rotated(Vector3.UP, turn), size, part[2], part[3])
 
 # size is width, height, depth; offset is from the cell centre to the prop's base.
-func _prop(base: Vector3, offset: Vector3, size: Vector3, color: Color, solid := false, glow := false) -> void:
+func _prop(base: Vector3, offset: Vector3, size: Vector3, look, solid := false) -> void:
 	var p := base + offset
-	_box(Rect2(p.x - size.x / 2, p.z - size.z / 2, size.x, size.z), p.y, size.y, color, solid, glow)
+	_box(Rect2(p.x - size.x / 2, p.z - size.z / 2, size.x, size.z), p.y, size.y, look, solid)
 
-func _light(pos: Vector3, color: Color, energy: float, reach: float) -> void:
+func _dust(room: Dictionary) -> void:
+	var r: Array = room.rect
+	var dust := CPUParticles3D.new()
+	dust.amount = 8 * r[2] * r[3]
+	dust.lifetime = 8.0
+	dust.preprocess = 8.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(r[2], 1.3, r[3])
+	dust.gravity = Vector3(0, -0.01, 0)
+	dust.initial_velocity_max = 0.04
+	dust.spread = 180
+	var speck := QuadMesh.new()
+	speck.size = Vector2(0.008, 0.008)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.5, 0.48, 0.4)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	speck.material = m
+	dust.mesh = speck
+	dust.position = Vector3((r[0] + r[2] / 2.0) * Level.CELL, 1.4, (r[1] + r[3] / 2.0) * Level.CELL)
+	add_child(dust)
+
+func _light(pos: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = reach
 	add_child(l)
+	return l
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -159,6 +208,7 @@ func _build_player() -> void:
 	cam = Camera3D.new()
 	cam.position.y = 1.6
 	cam.fov = 72
+	cam.current = true
 	player.add_child(cam)
 	torch = SpotLight3D.new()
 	torch.spot_range = 11
@@ -189,7 +239,7 @@ func _build_enemy() -> void:
 		eye.mesh.radius = 0.018
 		eye.mesh.height = 0.036
 		eye.position = Vector3(x, 1.93, -0.14)
-		eye.material_override = _mat(Color(0.9, 0.9, 0.8), true)
+		eye.material_override = _mat("#e8e8cc")
 		enemy.add_child(eye)
 	enemy.position = level.center(level.find("E")[0])
 	enemy.rotation.y = PI
@@ -209,7 +259,16 @@ func _label(size: int, preset: int, offset: float) -> Label:
 	return l
 
 func _build_ui() -> void:
+	var filter := CanvasLayer.new()
+	var screen := ColorRect.new()
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.material = ShaderMaterial.new()
+	screen.material.shader = preload("res://post.gdshader")
+	filter.add_child(screen)
+	add_child(filter)
 	var layer := CanvasLayer.new()
+	layer.layer = 2
 	add_child(layer)
 	objective = _label(20, Control.PRESET_TOP_WIDE, 16)
 	prompt = _label(22, Control.PRESET_CENTER, 50)
@@ -293,6 +352,7 @@ func _sound(id: String, loop := false, at = null) -> void:
 	else:
 		p.finished.connect(p.queue_free)
 	p.stream = stream
+	p.bus = "World"
 	add_child(p)
 	if at != null:
 		p.position = at
@@ -313,6 +373,7 @@ func take_key() -> void:
 	enemy_delay = 4.0
 	_sound("knock", false, level.center(level.find("E")[0]) + Vector3(0, 1, 0))
 	_sound("scare_stinger")
+	cam.fov = 88  # punch, eased back in _process
 	say(["Two knocks. Behind you.", "FOREMAN: Don't run past her door. Draw it shut."])
 	objective.text = "Get back to the exit in reception."
 
@@ -371,6 +432,9 @@ func _physics_process(delta: float) -> void:
 		dir = (player.basis * Vector3(x, 0, z)).normalized()
 	player.velocity = dir * (3.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.3)
 	player.move_and_slide()
+	# Head bob while walking, slow breathing when still.
+	bob += delta * (9.0 if dir != Vector3.ZERO else 1.6)
+	cam.position.y = 1.6 + sin(bob) * (0.035 if dir != Vector3.ZERO else 0.008)
 	step_time -= delta
 	if dir != Vector3.ZERO and step_time <= 0:
 		_sound("footstep_tile")
@@ -418,6 +482,10 @@ func _process(delta: float) -> void:
 	var room := level.room_at(level.cell_of(player.position))
 	if not room.is_empty() and room.id != room_id:
 		_enter_room(room)
+	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
+	for lamp in lamps:
+		if lamp[2] > 0:
+			lamp[0].light_energy = lamp[1] * (0.15 if randf() < lamp[2] else 1.0)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
@@ -432,6 +500,8 @@ func _enter_room(room: Dictionary) -> void:
 	env.fog_density = look.fog_density
 	env.ambient_light_color = Color(look.ambient)
 	env.ambient_light_energy = look.ambient_energy
+	reverb.room_size = look.reverb
+	reverb.wet = look.reverb * 0.3
 	if sounds.has("room"):
 		sounds["room"].queue_free()
 	_sound(room.sound, true)

@@ -1,4 +1,26 @@
 {
-  "office_night": {"fog": "080605", "fog_density": 0.045, "ambient": "4a3c38", "ambient_energy": 0.3, "wall": "33453d", "floor": "2b211b", "light": "ffaa55", "energy": 1.6},
-  "hallway_dim": {"fog": "030606", "fog_density": 0.08, "ambient": "33475a", "ambient_energy": 0.22, "wall": "454033", "floor": "1f2220", "light": "9abfb0", "energy": 0.9}
+  "office_night": {
+    "fog": "080605",
+    "fog_density": 0.045,
+    "ambient": "4a3c38",
+    "ambient_energy": 0.3,
+    "wall": "plaster_green",
+    "floor": "lino",
+    "light": "ffaa55",
+    "energy": 1.6,
+    "reverb": 0.25,
+    "flicker": 0.0
+  },
+  "hallway_dim": {
+    "fog": "030606",
+    "fog_density": 0.08,
+    "ambient": "33475a",
+    "ambient_energy": 0.22,
+    "wall": "plaster_tan",
+    "floor": "concrete",
+    "light": "9abfb0",
+    "energy": 0.9,
+    "reverb": 0.75,
+    "flicker": 0.04
+  }
 }

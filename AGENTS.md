@@ -4,6 +4,8 @@
 - Colors, fog and light values come only from `levels/presets.json`. Pick a preset; never invent values.
 - Every room has a preset, a sound and 1 to 3 lights. Every floor cell is in a room or is a pencil wall.
 - Props come only from the kit (`Level.PROPS`). Add to the kit before using something new.
+- Every room needs at least one prop, standing against a wall.
+- Textures use only `levels/palette.json` and are at most 128 px. Make them with `tools/make_textures.gd`.
 - The level must be finishable: phone, then key, then exit, counting pencil lines.
 - Pencil walls fill one cell, so passages with one are one cell wide.
 - After any change run the tests, then `tools/photo.gd` and look at the pictures.
