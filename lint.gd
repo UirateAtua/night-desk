@@ -10,9 +10,13 @@ static func errors(level: Level) -> Array[String]:
 		for ch in row:
 			if not Level.SYMBOLS.contains(ch):
 				out.append("unknown symbol " + ch)
-	for s in "PTKXE":
+	for s in "PE":
 		if level.find(s).size() != 1:
 			out.append("need exactly one " + s)
+	for item in level.items:
+		if level.find(level.items[item]).size() != 1:
+			out.append(item + ": its symbol must appear exactly once")
+	out.append_array(event_errors(level))
 	for room in level.rooms:
 		if not level.presets.has(room.preset):
 			out.append(room.id + ": unknown preset")
@@ -37,10 +41,27 @@ static func errors(level: Level) -> Array[String]:
 	for y in level.grid.size():
 		for x in level.grid[y].length():
 			var c := Vector2i(x, y)
-			if not level.at(c) in ["#", "A", "b"] and level.room_at(c).is_empty():
+			if not level.at(c) in ["#", "A", "b", "S"] and level.room_at(c).is_empty():
 				out.append("floor outside any room at %s" % c)
 	if out.is_empty() and not finishable(level):
-		out.append("cannot reach phone, then key, then exit")
+		out.append("no way to reach a win event")
+	return out
+
+const ACTIONS := ["set", "say", "objective", "sound", "loop", "stop", "pencil", "wake_enemy", "punch", "open", "win", "at"]
+
+static func event_errors(level: Level) -> Array[String]:
+	var out: Array[String] = []
+	for event in level.events:
+		var on: String = event.on
+		if on != "start" and not (on.begins_with("use:") and level.items.has(on.substr(4))):
+			out.append("unknown event trigger: " + on)
+		for action in event.do:
+			for key in action:
+				if not ACTIONS.has(key):
+					out.append("unknown action: " + key)
+			for key in ["sound", "loop"]:
+				if action.has(key) and not ResourceLoader.exists("res://audio/%s.wav" % action[key]):
+					out.append("missing sound: " + str(action[key]))
 	return out
 
 # Textures must be small and use only the palette.
@@ -61,14 +82,16 @@ static func texture_errors() -> Array[String]:
 					out.append(file + ": off palette")
 	return out
 
-# Searches every mix of position, progress, drawn walls and spare pencil lines.
+# Searches every mix of position, flags, drawn walls and spare pencil lines,
+# following the level's own events until one of them wins.
 static func finishable(level: Level) -> bool:
 	var slots := level.find("A") + level.find("b")
 	var drawn := 0
 	for i in level.find("A").size():
 		drawn |= 1 << i
-	var start := [level.find("P")[0], 0, drawn, 0]  # cell, stage, drawn mask, lines
-	var seen := {start: true}
+	# cell, flags, drawn mask, spare lines, pencil unlocked
+	var start := [level.find("P")[0], {}, drawn, 0, false]
+	var seen := {var_to_str(start): true}
 	var queue := [start]
 	while not queue.is_empty():
 		var s: Array = queue.pop_front()
@@ -77,20 +100,28 @@ static func finishable(level: Level) -> bool:
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n: Vector2i = c + d
 			var i := slots.find(n)
-			if level.at(n) != "#" and (i < 0 or not s[2] & (1 << i)):
-				next.append([n, s[1], s[2], s[3]])
-		var symbol := level.at(c)
-		if symbol == "T" and s[1] == 0: next.append([c, 1, s[2], s[3]])
-		if symbol == "K" and s[1] == 1: next.append([c, 2, s[2], s[3]])
-		if symbol == "X" and s[1] == 2: return true
-		if s[1] > 0:
+			if level.at(n) != "#" and level.at(n) != "S" and (i < 0 or not s[2] & (1 << i)):
+				next.append([n, s[1], s[2], s[3], s[4]])
+		for item in level.items:
+			if level.at(c) != level.items[item]:
+				continue
+			for event in level.matching("use:" + item, s[1]):
+				var flags: Dictionary = s[1].duplicate()
+				var pencil: bool = s[4]
+				for action in event.do:
+					if action.has("win"): return true
+					if action.has("set"): flags[action.set] = true
+					if action.has("pencil"): pencil = true
+				next.append([c, flags, s[2], s[3], pencil])
+		if s[4]:
 			for i in slots.size():
 				if s[2] & (1 << i):
-					next.append([c, s[1], s[2] & ~(1 << i), s[3] + 1])
+					next.append([c, s[1], s[2] & ~(1 << i), s[3] + 1, true])
 				elif s[3] > 0 and slots[i] != c:
-					next.append([c, s[1], s[2] | (1 << i), s[3] - 1])
+					next.append([c, s[1], s[2] | (1 << i), s[3] - 1, true])
 		for n in next:
-			if not seen.has(n):
-				seen[n] = true
+			var key := var_to_str(n)
+			if not seen.has(key):
+				seen[key] = true
 				queue.append(n)
 	return false

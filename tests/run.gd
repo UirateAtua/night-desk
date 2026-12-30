@@ -25,6 +25,10 @@ func _initialize() -> void:
 	level.grid[4] = level.grid[4].replace("A", "b")
 	check(Lint.finishable(level), "lint accepts an open pencil doorway")
 	level.grid = good
+	var events: Array = level.events
+	level.events = events.filter(func(e): return e.on != "use:key")
+	check(not Lint.finishable(level), "lint rejects a level whose key can never be taken")
+	level.events = events
 	level.props = [{"id": "piano", "cell": [1, 2], "side": "w"}]
 	check(not Lint.errors(level).is_empty(), "lint rejects a prop outside the kit")
 
@@ -33,15 +37,17 @@ func _initialize() -> void:
 		root.add_child(g)
 		await process_frame
 		check(not g.toggle_wall("A"), "walls are locked until the phone is answered")
-		g.answer_phone()
+		g.use("phone")
 		check(not g.toggle_wall("B"), "no line to draw with at first")
 		check(g.toggle_wall("A") and g.lines == 1, "erasing frees a line")
 		await go(g, [Vector2i(4, 4), Vector2i(12, 4)])
-		g.take_key()
+		g.use("key")
 		if use_wall:
 			check(g.toggle_wall("B"), "her doorway can be drawn shut")
 			await go(g, [Vector2i(4, 4), Vector2i(1, 4)])
 			check(g.state == "hunted", "shutting her in gets you to the exit")
+			g.use("exit")
+			check(g.state == "escaped", "the exit event wins")
 		else:
 			for i in 700: await physics_frame
 			check(g.state == "caught", "standing still gets you caught")

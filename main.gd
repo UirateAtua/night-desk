@@ -1,17 +1,16 @@
 extends Node3D
 # The opening of Night Desk: answer, redraw, take the stair key, get out.
 
-const H := 3.0
 
 var level: Level
 var slots := {}  # "A", "B" -> grid cell
-var phone_pos: Vector3
-var key_pos: Vector3
-var exit_pos: Vector3
 var env: Environment
 var room_id := ""
-var lamps: Array = []  # [light, base energy, flicker chance]
-var materials := {}
+var flags := {}
+var pencil := false
+var anim: AnimationPlayer
+var exit_door: Node3D
+var exit_body: Node3D
 var bob := 0.0
 var reverb := AudioEffectReverb.new()
 var player: CharacterBody3D
@@ -20,7 +19,7 @@ var torch: SpotLight3D
 var enemy: Node3D
 var walls := {}  # id -> {body, drawn}
 var lines := 0
-var state := "ringing"  # ringing, survey, hunted, caught, escaped
+var state := "calm"  # calm, hunted, caught, escaped
 var plan_open := false
 var enemy_delay := 0.0
 var rub_time := 0.0
@@ -56,54 +55,15 @@ func _ready() -> void:
 	for id in slots:
 		walls[id] = {"body": _wall(slots[id]), "drawn": false}
 		_set_wall(id, level.at(slots[id]) == "A")
-	_sound("phone_ring", true)
-	objective.text = "Answer the phone."
+	LevelBuilder.sharpen(self)
+	fire("start")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-# A look is a texture name, a plain Color, or "#rrggbb" for a glowing surface.
-func _mat(look) -> StandardMaterial3D:
-	if materials.has(look):
-		return materials[look]
-	var m := StandardMaterial3D.new()
-	m.roughness = 0.95
-	if look is Color:
-		m.albedo_color = look
-	elif look.begins_with("#"):
-		m.albedo_color = Color(look)
-		m.emission_enabled = true
-		m.emission = Color(look)
-	else:
-		m.albedo_texture = load("res://textures/%s.png" % look)
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	materials[look] = m
-	return m
-
-func _box(r: Rect2, y: float, height: float, look, solid := true) -> Node3D:
-	var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
-	body.position = Vector3(r.get_center().x, y + height / 2, r.get_center().y)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(r.size.x, height, r.size.y)
-	mesh.mesh = box
-	mesh.material_override = _mat(look)
-	body.add_child(mesh)
-	if solid:
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = box.size
-		body.add_child(shape)
-	add_child(body)
-	return body
 
 # A pencil wall is a thin slab across whichever way the passage runs.
 func _wall(c: Vector2i) -> Node3D:
-	var p := level.center(c)
 	var across := level.at(c + Vector2i.LEFT) != "#"
-	var size := Vector2(0.25, Level.CELL) if across else Vector2(Level.CELL, 0.25)
-	return _box(Rect2(Vector2(p.x, p.z) - size / 2, size), 0, H, "paper")
+	var size := Vector3(0.25, LevelBuilder.H, Level.CELL) if across else Vector3(Level.CELL, LevelBuilder.H, 0.25)
+	return LevelBuilder.box(self, level.center(c) + Vector3(0, LevelBuilder.H / 2, 0), size, "paper")
 
 func _build_world() -> void:
 	env = Environment.new()
@@ -114,58 +74,19 @@ func _build_world() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var k := Level.CELL
-	for y in level.grid.size():
-		for x in level.grid[y].length():
-			var c := Vector2i(x, y)
-			if level.at(c) == "#":
-				continue
-			var room := level.room_at(c)
-			var look: Dictionary = level.presets[room.get("preset", "hallway_dim")]
-			_box(Rect2(x * k, y * k, k, k), -0.2, 0.2, look.floor)
-			_box(Rect2(x * k, y * k, k, k), H, 0.2, "ceiling", false)
-			var paint: String = look.wall
-			if level.at(c + Vector2i.LEFT) == "#": _box(Rect2(x * k - 0.2, y * k, 0.2, k), 0, H, paint)
-			if level.at(c + Vector2i.RIGHT) == "#": _box(Rect2((x + 1) * k, y * k, 0.2, k), 0, H, paint)
-			if level.at(c + Vector2i.UP) == "#": _box(Rect2(x * k, y * k - 0.2, k, 0.2), 0, H, paint)
-			if level.at(c + Vector2i.DOWN) == "#": _box(Rect2(x * k, (y + 1) * k, k, 0.2), 0, H, paint)
+	if level.scene != "":
+		add_child(load(level.scene).instantiate())  # baked and hand-tuned
+	else:
+		LevelBuilder.build(level, self)
 	for room in level.rooms:
-		var look: Dictionary = level.presets[room.preset]
-		for cell in room.lights:
-			var at := level.center(Vector2i(cell[0], cell[1])) + Vector3(0, 2.6, 0)
-			lamps.append([_light(at, Color(look.light), look.energy, 6), look.energy, look.flicker])
-			_box(Rect2(at.x - 0.35, at.z - 0.1, 0.7, 0.2), H - 0.08, 0.06, "#" + look.light, false)
 		_dust(room)
-	_furnish()
-
-func _furnish() -> void:
-	var wood := "wood"
-	var desk := level.center(level.find("T")[0])
-	_prop(desk, Vector3(0, 0, 0), Vector3(1.6, 0.85, 0.8), wood, true)
-	_prop(desk, Vector3(0.2, 0.85, 0.1), Vector3(0.35, 0.14, 0.25), "#4a1210")
-	_prop(desk, Vector3(0.6, 0.85, -0.2), Vector3(0.15, 0.45, 0.15), "#ffd27a")
-	_light(desk + Vector3(0.6, 1.5, 0), Color(1.0, 0.65, 0.3), 1.0, 5)
-	phone_pos = desk + Vector3(0.2, 0.95, 0.1)
-	var table := level.center(level.find("K")[0])
-	_prop(table, Vector3(0.5, 0, 0), Vector3(0.7, 0.8, 1.0), wood, true)
-	_prop(table, Vector3(0.4, 0.8, 0), Vector3(0.25, 0.06, 0.12), "#ffd27a")
-	key_pos = table + Vector3(0.4, 0.9, 0)
-	var door := level.center(level.find("X")[0]) - Vector3(Level.CELL / 2, 0, 0)
-	_prop(door, Vector3(0.05, 0, 0), Vector3(0.08, 2.2, 1.4), "rust")
-	_prop(door, Vector3(0.08, 2.35, 0), Vector3(0.05, 0.18, 0.5), "#8c1d14")
-	_light(door + Vector3(0.6, 2.4, 0), Color(1.0, 0.1, 0.05), 0.8, 4)
-	exit_pos = door + Vector3(0.1, 1.0, 0)
-	for prop in level.props:
-		var at := level.center(Vector2i(prop.cell[0], prop.cell[1]))
-		var turn: float = Kit.SIDES[prop.side]
-		for part in Kit.PROPS[prop.id]:
-			var size: Vector3 = part[1].rotated(Vector3.UP, turn).abs()
-			_prop(at, part[0].rotated(Vector3.UP, turn), size, part[2], part[3])
-
-# size is width, height, depth; offset is from the cell centre to the prop's base.
-func _prop(base: Vector3, offset: Vector3, size: Vector3, look, solid := false) -> void:
-	var p := base + offset
-	_box(Rect2(p.x - size.x / 2, p.z - size.z / 2, size.x, size.z), p.y, size.y, look, solid)
+	if level.items.has("exit"):
+		var mid := level.center(level.find(level.items.exit)[0])
+		exit_door = Node3D.new()  # hinge
+		exit_door.position = mid + Vector3(-Level.CELL / 2 + 0.1, 0, 0.5)
+		add_child(exit_door)
+		LevelBuilder.model(exit_door, "door_manor", Vector3(0, 0, -0.5), PI / 2, 1.1)
+		exit_body = LevelBuilder.box(self, mid + Vector3(-Level.CELL / 2 + 0.1, 1.5, 0), Vector3(0.2, 3, Level.CELL), null)
 
 func _dust(room: Dictionary) -> void:
 	var r: Array = room.rect
@@ -187,15 +108,6 @@ func _dust(room: Dictionary) -> void:
 	dust.mesh = speck
 	dust.position = Vector3((r[0] + r[2] / 2.0) * Level.CELL, 1.4, (r[1] + r[3] / 2.0) * Level.CELL)
 	add_child(dust)
-
-func _light(pos: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.position = pos
-	l.light_color = color
-	l.light_energy = energy
-	l.omni_range = reach
-	add_child(l)
-	return l
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -222,29 +134,12 @@ func _build_player() -> void:
 	get_viewport().scaling_3d_scale = 0.4
 
 func _build_enemy() -> void:
-	enemy = Node3D.new()
-	var dark := _mat(Color(0.015, 0.015, 0.02))
-	for part in [[Vector3(0, 0.95, 0), Vector3(0.42, 1.5, 0.25)], [Vector3(0.08, 1.9, 0), Vector3(0.26, 0.34, 0.26)],
-			[Vector3(-0.32, 0.85, 0), Vector3(0.09, 1.35, 0.09)], [Vector3(0.32, 0.85, 0), Vector3(0.09, 1.35, 0.09)]]:
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = part[1]
-		mesh.mesh = box
-		mesh.position = part[0]
-		mesh.material_override = dark
-		enemy.add_child(mesh)
-	for x in [0.02, 0.14]:
-		var eye := MeshInstance3D.new()
-		eye.mesh = SphereMesh.new()
-		eye.mesh.radius = 0.018
-		eye.mesh.height = 0.036
-		eye.position = Vector3(x, 1.93, -0.14)
-		eye.material_override = _mat("#e8e8cc")
-		enemy.add_child(eye)
-	enemy.position = level.center(level.find("E")[0])
-	enemy.rotation.y = PI
+	enemy = LevelBuilder.model(self, "patient", level.center(level.find("E")[0]))
+	anim = enemy.find_children("*", "AnimationPlayer", true, false)[0]
+	for id in ["idle", "walk"]:
+		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
+	anim.play("idle")
 	enemy.visible = false
-	add_child(enemy)
 
 func _label(size: int, preset: int, offset: float) -> Label:
 	var l := Label.new()
@@ -318,7 +213,7 @@ func _set_wall(id: String, drawn: bool) -> void:
 	body.get_child(1).set_deferred("disabled", not drawn)
 
 func toggle_wall(id: String) -> bool:
-	if state == "ringing":
+	if not pencil:
 		return false
 	if walls[id].drawn:
 		_set_wall(id, false)
@@ -358,46 +253,60 @@ func _sound(id: String, loop := false, at = null) -> void:
 		p.position = at
 	p.play()
 
-func answer_phone() -> void:
-	state = "survey"
-	sounds["phone_ring"].queue_free()
-	_sound("radio_click")
-	say(["FOREMAN: You picked up? That line's dead.",
-		"FOREMAN: Stair key's in records. Get it and get out.",
-		"FOREMAN: Door's bricked on your plan? Rub it out. (Q)"])
-	objective.text = "Get the stair key from records."
+func use(item: String) -> void:
+	fire("use:" + item)
 
-func take_key() -> void:
-	state = "hunted"
-	enemy.visible = true
-	enemy_delay = 4.0
-	_sound("knock", false, level.center(level.find("E")[0]) + Vector3(0, 1, 0))
-	_sound("scare_stinger")
-	cam.fov = 88  # punch, eased back in _process
-	say(["Two knocks. Behind you.", "FOREMAN: Don't run past her door. Draw it shut."])
-	objective.text = "Get back to the exit in reception."
+func fire(on: String) -> void:
+	for event in level.matching(on, flags.duplicate()):
+		for action in event.do:
+			_run(action)
 
+func _run(action: Dictionary) -> void:
+	if action.has("set"): flags[action.set] = true
+	if action.has("say"): say(action.say)
+	if action.has("objective"): objective.text = action.objective
+	if action.has("sound"):
+		var at = null
+		if action.has("at"):
+			at = level.center(level.find(action.at)[0]) + Vector3(0, 1, 0)
+		_sound(action.sound, false, at)
+	if action.has("loop"): _sound(action.loop, true)
+	if action.has("stop") and sounds.has(action.stop):
+		sounds[action.stop].queue_free()
+		sounds.erase(action.stop)
+	if action.has("pencil"): pencil = true
+	if action.has("punch"): cam.fov = 88  # eased back in _process
+	if action.has("wake_enemy"):
+		state = "hunted"
+		enemy.visible = true
+		enemy_delay = action.wake_enemy
+	if action.has("open"):
+		exit_body.get_child(0).set_deferred("disabled", true)
+		create_tween().tween_property(exit_door, "rotation:y", deg_to_rad(95), 0.8)
+		_sound("door_clunk")
+	if action.has("win"):
+		state = "escaped"
+		objective.text = action.win
+
+# The usable item in front of the player that has something to do.
 func target() -> String:
+	if state in ["caught", "escaped"]:
+		return ""
 	var eye := cam.global_position
 	var forward := -cam.global_basis.z
-	for item in [["phone", phone_pos], ["key", key_pos], ["exit", exit_pos]]:
-		var to: Vector3 = item[1] - eye
-		if to.length() < 2.4 and forward.dot(to.normalized()) > 0.8:
-			if (item[0] == "phone" and state == "ringing") or (item[0] == "key" and state == "survey") or item[0] == "exit":
-				return item[0]
+	for item in level.items:
+		var at := level.center(level.find(level.items[item])[0]) + Vector3(0, 0.95, 0)
+		if item == "exit":
+			at.x -= Level.CELL / 2 - 0.15
+		var to := at - eye
+		if to.length() < 2.4 and forward.dot(to.normalized()) > 0.75 and not level.matching("use:" + item, flags).is_empty():
+			return item
 	return ""
 
 func interact() -> void:
-	match target():
-		"phone": answer_phone()
-		"key": take_key()
-		"exit":
-			if state == "hunted":
-				state = "escaped"
-				_sound("door_clunk")
-				objective.text = "You got out.  R to play again."
-			else:
-				say(["Locked. The stair key is in records."])
+	var item := target()
+	if item != "":
+		use(item)
 
 func set_plan(open: bool) -> void:
 	plan_open = open
@@ -414,7 +323,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R: get_tree().reload_current_scene()
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_Q:
-				if state in ["survey", "hunted"]: set_plan(not plan_open)
+				if pencil: set_plan(not plan_open)
 			KEY_E:
 				if not plan_open: interact()
 			KEY_F: torch.visible = not torch.visible
@@ -467,7 +376,9 @@ func _hunt(delta: float) -> void:
 			return
 		goal = level.center(route[0])
 	if goal.distance_to(enemy.position) > 0.01:
-		enemy.look_at(goal)
+		if anim.current_animation != "walk":
+			anim.play("walk")
+		enemy.look_at(goal, Vector3.UP, true)
 		enemy.position = enemy.position.move_toward(goal, 2.7 * delta)
 	enemy_step_time -= delta
 	if enemy_step_time <= 0:
@@ -483,15 +394,16 @@ func _process(delta: float) -> void:
 	if not room.is_empty() and room.id != room_id:
 		_enter_room(room)
 	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
-	for lamp in lamps:
-		if lamp[2] > 0:
-			lamp[0].light_energy = lamp[1] * (0.15 if randf() < lamp[2] else 1.0)
+	for lamp in get_tree().get_nodes_in_group("lamp"):
+		var chance: float = lamp.get_meta("flicker")
+		if chance > 0:
+			lamp.light_energy = lamp.get_meta("base") * (0.15 if randf() < chance else 1.0)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
 		say_time = 3.2
 	var t := target()
-	prompt.text = "" if plan_open else {"phone": "[E] Answer", "key": "[E] Take key", "exit": "[E] Open door"}.get(t, "")
+	prompt.text = "" if plan_open else {"phone": "[E] Answer", "key": "[E] Take key", "exit": "[E] Open door"}.get(t, "[E] Use" if t != "" else "")
 
 func _enter_room(room: Dictionary) -> void:
 	room_id = room.id

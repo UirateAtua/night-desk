@@ -4,13 +4,18 @@ extends RefCounted
 
 const CELL := 2.0
 # '#' solid, '.' floor, P start, T phone desk, K key, X exit, E enemy,
-# A = pencil wall that starts drawn, b = pencil wall that starts empty.
-const SYMBOLS := "#.PTKXEAb"
+# A = pencil wall that starts drawn, b = pencil wall that starts empty,
+# D = doorway, S = stairs.
+# "items" maps a usable thing to its symbol; "events" says what using it does.
+const SYMBOLS := "#.PTKXEAbDS"
 
 var grid: Array
 var rooms: Array
 var props: Array
 var presets: Dictionary
+var items: Dictionary
+var events: Array
+var scene := ""
 
 static func read(path: String) -> Level:
 	var level := Level.new()
@@ -18,6 +23,9 @@ static func read(path: String) -> Level:
 	level.grid = data.grid
 	level.rooms = data.rooms
 	level.props = data.props
+	level.items = data.items
+	level.events = data.events
+	level.scene = data.get("scene", "")
 	level.presets = JSON.parse_string(FileAccess.get_file_as_string("res://levels/presets.json"))
 	return level
 
@@ -46,6 +54,16 @@ func room_at(c: Vector2i) -> Dictionary:
 		if Rect2i(r[0], r[1], r[2], r[3]).has_point(c):
 			return room
 	return {}
+
+# Events named `on` whose "needs" flag is set and "without" flag is not.
+func matching(on: String, flags: Dictionary) -> Array:
+	var out := []
+	for e in events:
+		var has_needs: bool = not e.has("needs") or flags.has(e.needs)
+		var clear: bool = not e.has("without") or not flags.has(e.without)
+		if e.on == on and has_needs and clear:
+			out.append(e)
+	return out
 
 # Shortest walk from a to b as a list of cells (without a). Empty if blocked.
 func path(a: Vector2i, b: Vector2i, blocked: Array) -> Array:

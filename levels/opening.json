@@ -4,7 +4,7 @@
   "########E######",
   "#....###.###..#",
   "#.T..###b###..#",
-  "#X...A.......K#",
+  "SX...A.....D.K#",
   "#.P..#######..#",
   "###############"
  ],
@@ -92,7 +92,7 @@
    "side": "e"
   },
   {
-   "id": "papers",
+   "id": "note",
    "cell": [
     1,
     2
@@ -100,7 +100,7 @@
    "side": "w"
   },
   {
-   "id": "poster",
+   "id": "notice_board",
    "cell": [
     2,
     2
@@ -108,7 +108,15 @@
    "side": "n"
   },
   {
-   "id": "monitor",
+   "id": "filing_cabinet",
+   "cell": [
+    1,
+    5
+   ],
+   "side": "w"
+  },
+  {
+   "id": "trash_can",
    "cell": [
     4,
     5
@@ -116,7 +124,7 @@
    "side": "s"
   },
   {
-   "id": "pipes",
+   "id": "pipe",
    "cell": [
     7,
     4
@@ -124,7 +132,7 @@
    "side": "s"
   },
   {
-   "id": "pipes",
+   "id": "pipe",
    "cell": [
     9,
     4
@@ -132,15 +140,7 @@
    "side": "s"
   },
   {
-   "id": "pipes",
-   "cell": [
-    11,
-    4
-   ],
-   "side": "s"
-  },
-  {
-   "id": "stain",
+   "id": "pipe",
    "cell": [
     10,
     4
@@ -148,7 +148,7 @@
    "side": "n"
   },
   {
-   "id": "chair",
+   "id": "wheelchair",
    "cell": [
     8,
     1
@@ -156,7 +156,7 @@
    "side": "n"
   },
   {
-   "id": "stain",
+   "id": "boxes",
    "cell": [
     8,
     2
@@ -164,7 +164,7 @@
    "side": "w"
   },
   {
-   "id": "shelves",
+   "id": "shelf_jars",
    "cell": [
     12,
     2
@@ -172,15 +172,23 @@
    "side": "n"
   },
   {
-   "id": "shelves",
+   "id": "filing_cabinet",
    "cell": [
     13,
     2
    ],
+   "side": "n"
+  },
+  {
+   "id": "shelf_jars",
+   "cell": [
+    13,
+    3
+   ],
    "side": "e"
   },
   {
-   "id": "shelves",
+   "id": "filing_cabinet",
    "cell": [
     12,
     5
@@ -188,12 +196,113 @@
    "side": "s"
   },
   {
-   "id": "papers",
+   "id": "boxes",
    "cell": [
     13,
     5
    ],
    "side": "e"
+  }
+ ],
+ "items": {
+  "phone": "T",
+  "key": "K",
+  "exit": "X"
+ },
+ "events": [
+  {
+   "on": "start",
+   "do": [
+    {
+     "loop": "phone_ring"
+    },
+    {
+     "objective": "Answer the phone."
+    }
+   ]
+  },
+  {
+   "on": "use:phone",
+   "without": "answered",
+   "do": [
+    {
+     "set": "answered"
+    },
+    {
+     "stop": "phone_ring"
+    },
+    {
+     "sound": "radio_click"
+    },
+    {
+     "pencil": true
+    },
+    {
+     "say": [
+      "FOREMAN: You picked up? That line's dead.",
+      "FOREMAN: Stair key's in records. Get it and get out.",
+      "FOREMAN: Door's bricked on your plan? Rub it out. (Q)"
+     ]
+    },
+    {
+     "objective": "Get the stair key from records."
+    }
+   ]
+  },
+  {
+   "on": "use:key",
+   "needs": "answered",
+   "without": "key",
+   "do": [
+    {
+     "set": "key"
+    },
+    {
+     "wake_enemy": 4.0
+    },
+    {
+     "sound": "knock",
+     "at": "E"
+    },
+    {
+     "sound": "scare_stinger"
+    },
+    {
+     "punch": true
+    },
+    {
+     "say": [
+      "Two knocks. Behind you.",
+      "FOREMAN: Don't run past her door. Draw it shut."
+     ]
+    },
+    {
+     "objective": "Get back to the exit in reception."
+    }
+   ]
+  },
+  {
+   "on": "use:exit",
+   "needs": "key",
+   "do": [
+    {
+     "open": "exit"
+    },
+    {
+     "win": "You got out.  R to play again."
+    }
+   ]
+  },
+  {
+   "on": "use:exit",
+   "without": "key",
+   "do": [
+    {
+     "say": [
+      "Locked. The stair key is in records."
+     ]
+    }
+   ]
   }
  ]
 }
