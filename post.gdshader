@@ -6,7 +6,8 @@ uniform float curvature : hint_range(0.0, 0.2) = 0.035;
 uniform float aberration : hint_range(0.0, 0.05) = 0.012;
 uniform float scanlines : hint_range(0.0, 0.5) = 0.16;
 uniform float grain : hint_range(0.0, 0.2) = 0.045;
-uniform float tracking : hint_range(0.0, 0.2) = 0.05;
+uniform float tracking : hint_range(0.0, 0.3) = 0.0;
+uniform float roll = 0.0;  // height of the tracking band, moved by post_fx.gd
 uniform float vignette : hint_range(0.0, 1.0) = 0.7;
 const float BAYER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 
@@ -20,8 +21,8 @@ void fragment() {
 	vec2 uv = 0.5 + centred * (1.0 + curvature * (dot(centred, centred) - 0.25) * 4.0);
 	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
 	float tick = floor(mod(TIME, 64.0) * 24.0);
-	// A faint tracking band crawls down the tape and nudges its lines sideways.
-	float band = smoothstep(0.04, 0.0, abs(uv.y - fract(TIME * 0.07)));
+	// Under threat a tracking band sweeps down the tape and drags its lines sideways.
+	float band = smoothstep(0.04 + tracking * 0.3, 0.0, abs(uv.y - roll));
 	float line = floor(FRAGCOORD.y / block);
 	uv.x += band * (hash(vec2(line, tick)) - 0.5) * tracking * 0.2;
 	vec2 shift = centred * dot(centred, centred) * aberration + vec2(block * SCREEN_PIXEL_SIZE.x * 0.5, 0.0);

@@ -53,7 +53,7 @@ Status legend: `[x]` done · `[~]` in progress · `[ ]` not started · `[!]` blo
 
 ### Tier 1 — Highest ROI, do these first
 
-#### M8 — Dynamic VHS Threat Response  `[ ]`
+#### M8 — Dynamic VHS Threat Response  `[x]`
 **Why:** The VHS/CRT effect is currently uniform, so the eye stops noticing
 it within 30 seconds. Real VHS horror (Puppet Combo, Signalis) uses the
 effect *dynamically* to create tension.
@@ -99,7 +99,7 @@ source URLs and licenses.
 
 ---
 
-#### M10 — Entity Micro-Behaviors  `[ ]`
+#### M10 — Entity Micro-Behaviors  `[x]`
 **Why:** The entity has one trigger and one behavior, so it reads as a
 trigger, not a *presence*. Micro-behaviors are cheap and create far more
 dread than a chase.

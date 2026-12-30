@@ -140,6 +140,65 @@ func title_and_fear() -> void:
 	current_scene = null
 	await process_frame
 
+# M8 and M10: the tape reacts to her, and she behaves like a presence.
+func presence() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	var fx: Node = root.get_node("PostFX")
+	for i in 5: await physics_frame
+	check(is_equal_approx(fx.aberration, 0.3) and fx.tracking == 0.0 and is_equal_approx(fx.grain, 0.15), "calm tape is subtle")
+	g.player.position = g.enemy.position + Vector3(0, 0, 5)
+	for i in 120: await process_frame
+	await create_timer(1.0).timeout
+	check(is_equal_approx(fx.tracking, 0.8) and is_equal_approx(fx.aberration, 1.2), "within 6 m the tracking band comes in")
+
+	var mouth: Vector3 = g.level.center(Vector2i(8, 4))
+	g.noticed = false  # start her over: the step above may have caught her eye
+	g.watch_time = 0.0
+	g.neck.yaw = 0.0
+	g.enemy.rotation.y = PI
+	await aim(g, mouth, g.enemy.position + Vector3(0, 1.3, 0))
+	for i in 20: await physics_frame
+	check(absf(g.neck.yaw) > 0.2 and absf(wrapf(g.enemy.rotation.y - PI, -PI, PI)) < 0.01, "her head turns before her body")
+
+	g.player.position = g.level.center(Vector2i(8, 3))
+	await physics_frame
+	check(not g.behind_wall(g.enemy.position + Vector3(0, 1.2, 0)) and g._her_step().bus == "World", "her steps are clear in the open")
+	g.player.position = g.level.center(Vector2i(2, 3))
+	await physics_frame
+	check(g._her_step().bus == "Muffled", "and muffled through walls")
+
+	var service := Vector2i(5, 6)
+	var reception: Dictionary = g.level.room_at(Vector2i(2, 3))
+	g._drift_door(reception)
+	check(not g.doors[service].drifted, "a locked door does not drift")
+	g.use("phone")
+	g.use("key")
+	g._enter_room(g.level.room_at(Vector2i(7, 4)))
+	g._enter_room(reception)
+	g._enter_room(g.level.room_at(Vector2i(7, 4)))
+	g._enter_room(reception)
+	check(g.doors[service].drifted and not g.doors[service].open, "coming back, a shut door is ajar")
+
+	g.player.position = g.level.center(Vector2i(2, 3))
+	g.enemy_delay = 0.0
+	for i in 40: await physics_frame
+	var before: int = steps(g)
+	var from: Vector3 = g.enemy.position
+	for i in 90: await physics_frame
+	check(g.still_time > 0.5 and steps(g) <= before, "standing still, her footsteps stop")
+	check(g.enemy.position.distance_to(from) > 0.5, "but she keeps coming")
+	g.player.position += Vector3(0.1, 0, 0)
+	await physics_frame
+	await physics_frame
+	check(g.still_time < 0.5, "moving brings them back")
+	g.queue_free()
+	await process_frame
+
+func steps(g: Node) -> int:
+	return g.get_children().filter(func(n): return n is AudioStreamPlayer3D and n.stream.resource_path == "" and n.unit_size == 4.0).size()
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -170,6 +229,7 @@ func _initialize() -> void:
 	await back_way()
 	await dormant()
 	await title_and_fear()
+	await presence()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

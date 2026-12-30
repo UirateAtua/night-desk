@@ -20,6 +20,11 @@ var cam: Camera3D
 var enemy: Node3D
 var enemy_block: StaticBody3D  # solid only while she stands dormant
 var noticed := false
+var neck := HeadLook.new()
+var watch_time := 0.0
+var still_time := 0.0  # how long the player has stood still during the hunt
+var last_here := Vector3.ZERO
+var visited := {}  # room id -> true
 var game_over: CanvasLayer
 var hud: CanvasLayer
 var walls := {}  # id -> {body, drawn}
@@ -52,7 +57,7 @@ const MIX := {
 const BED := -20.0  # a drone under every room, so silence never goes flat
 
 func _ready() -> void:
-	get_node("/root/PostFX").damage(0.0)  # the filter outlives a restart
+	get_node("/root/PostFX").set_threat(0.0, true)  # the filter outlives a restart
 	level = Level.read("res://levels/opening.json")
 	for problem in Lint.errors(level):
 		push_error("level: " + problem)
@@ -67,6 +72,14 @@ func _ready() -> void:
 	else:
 		AudioServer.remove_bus_effect(bus, 0)
 	AudioServer.add_bus_effect(bus, reverb)
+	if AudioServer.get_bus_index("Muffled") < 0:  # for what is heard through a wall
+		AudioServer.add_bus()
+		var muffled := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(muffled, "Muffled")
+		AudioServer.set_bus_send(muffled, "World")
+		var low := AudioEffectLowPassFilter.new()
+		low.cutoff_hz = 700.0
+		AudioServer.add_bus_effect(muffled, low)
 	_build_world()
 	_build_player()
 	_build_enemy()
@@ -193,6 +206,7 @@ func _build_enemy() -> void:
 		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle")
 	enemy.rotation.y = PI  # her back to the door until she notices you
+	enemy.find_children("*", "Skeleton3D", true, false)[0].add_child(neck)
 	enemy_block = LevelBuilder.box(self, enemy.position + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6), null)
 
 # Before the key: look at her, or come close, and she turns round to watch.
@@ -209,10 +223,29 @@ func can_see_her() -> bool:
 func _watch(delta: float) -> void:
 	if not noticed and can_see_her():
 		noticed = true
-		_sound("enemy_step", false, enemy.position)
-	if noticed:  # slowly: the turn is the scare
+		_her_step()
+	if noticed:  # the head comes round first, then slowly the rest of her
 		var to := player.position - enemy.position
-		enemy.rotation.y = rotate_toward(enemy.rotation.y, atan2(to.x, to.z), 1.3 * delta)
+		var face := atan2(to.x, to.z)
+		neck.yaw = move_toward(neck.yaw, clampf(wrapf(face - enemy.rotation.y, -PI, PI), -1.5, 1.5), 1.2 * delta)
+		watch_time += delta
+		if watch_time > 0.6:
+			enemy.rotation.y = rotate_toward(enemy.rotation.y, face, 1.3 * delta)
+
+# Placed in 3D so you can tell which way she is, and dulled through walls.
+func _her_step() -> AudioStreamPlayer3D:
+	var p: AudioStreamPlayer3D = _sound("enemy_step", false, enemy.position + Vector3(0, 0.2, 0))
+	p.unit_size = 4.0
+	p.max_distance = 28.0
+	p.panning_strength = 2.0
+	if behind_wall(enemy.position + Vector3(0, 1.2, 0)):
+		p.bus = "Muffled"
+		p.volume_db -= 4.0
+	return p
+
+func behind_wall(at: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(cam.global_position, at, 1, [player.get_rid(), enemy_block.get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 func _label(size: int, preset: int, offset: float) -> Label:
 	var l := Label.new()
@@ -299,7 +332,7 @@ func _caught() -> void:
 	hiss.stop()
 	hud.visible = false
 	game_over.visible = true
-	get_node("/root/PostFX").damage(1.0)
+	get_node("/root/PostFX").set_threat(1.0, true)
 
 func _to_plan(cells: Vector2) -> Vector2:
 	var grid := Vector2(level.grid[0].length(), level.grid.size())
@@ -367,6 +400,12 @@ func _fear_loop(id: String) -> AudioStreamPlayer:
 	p.bus = "Master"
 	p.volume_db = -60.0
 	return p
+
+# How badly the tape is chewed: all the way when hunted or within 6 m of her.
+func threat() -> float:
+	if state == "escaped":
+		return 0.0
+	return 1.0 if state != "calm" or enemy.position.distance_to(player.position) < 6.0 else 0.0
 
 # 0 while she is no threat, up to 1 as she closes in.
 func danger() -> float:
@@ -495,6 +534,10 @@ func _physics_process(delta: float) -> void:
 
 func _hunt(delta: float) -> void:
 	var here := Vector3(player.position.x, 0, player.position.z)
+	# Stop, and after half a second so do her footsteps. She does not.
+	still_time = still_time + delta if here.distance_to(last_here) < 0.001 else 0.0
+	last_here = here
+	neck.yaw = move_toward(neck.yaw, 0.0, 3.0 * delta)
 	enemy_delay -= delta
 	if enemy_delay > 0:
 		return
@@ -534,8 +577,8 @@ func _hunt(delta: float) -> void:
 		enemy.look_at(goal, Vector3.UP, true)
 		enemy.position = enemy.position.move_toward(goal, 2.7 * delta)
 	enemy_step_time -= delta
-	if enemy_step_time <= 0:
-		_sound("enemy_step", false, enemy.position)
+	if enemy_step_time <= 0 and still_time <= 0.5:
+		_her_step()
 		enemy_step_time = 0.45
 	if enemy.position.distance_to(here) < 0.8:
 		_caught()
@@ -547,6 +590,7 @@ func _process(delta: float) -> void:
 	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
 	_flicker(delta)
 	_fear(delta)
+	get_node("/root/PostFX").set_threat(threat())
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
@@ -573,6 +617,9 @@ func _flicker(delta: float) -> void:
 
 func _enter_room(room: Dictionary) -> void:
 	room_id = room.id
+	if visited.has(room.id):
+		_drift_door(room)
+	visited[room.id] = true
 	var look: Dictionary = level.presets[room.preset]
 	env.fog_light_color = Color(look.fog)
 	env.fog_density = look.fog_density
@@ -589,3 +636,14 @@ func _enter_room(room: Dictionary) -> void:
 	sounds.erase(room.sound)
 	room_loop.volume_db = -50.0
 	room_loop.create_tween().tween_property(room_loop, "volume_db", MIX.get(room.sound, 0.0), 1.2)
+
+# Coming back to a room, one shut door in or beside it now stands ajar.
+func _drift_door(room: Dictionary) -> void:
+	var r: Array = room.rect
+	var area := Rect2i(r[0], r[1], r[2], r[3]).grow(1)
+	for c in doors:
+		var door: Door = doors[c]
+		var clear: bool = level.center(c).distance_to(player.position) > 2.0
+		if area.has_point(c) and clear and not (door.open or door.locked or door.drifted):
+			door.drift()
+			return

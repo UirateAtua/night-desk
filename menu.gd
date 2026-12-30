@@ -8,7 +8,7 @@ var quit: Button
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_node("/root/PostFX").damage(0.15)
+	get_node("/root/PostFX").set_threat(0.15, true)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)

@@ -1,7 +1,7 @@
 shader_type spatial;
 // PSX surfaces: vertices snap to a coarse screen grid and textures are mapped
 // without perspective correction. Used by level boxes and imported models.
-render_mode cull_disabled, specular_schlick_ggx;
+render_mode cull_disabled, vertex_lighting, specular_disabled;  // lit per vertex, as on the PSX
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 albedo : source_color = vec4(1.0);

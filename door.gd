@@ -6,6 +6,7 @@ const WIDTH := 0.9
 
 var cell: Vector2i
 var open := false
+var drifted := false  # it has crept ajar once already
 var locked := false:
 	set(value):
 		locked = value
@@ -41,3 +42,8 @@ func set_open(value: bool) -> void:
 		tween.kill()
 	tween = create_tween()
 	tween.tween_property(self, "rotation:y", shut_turn + (deg_to_rad(95) if open else 0.0), 0.6)
+
+# Left a little open behind your back. Still shut as far as the game cares.
+func drift() -> void:
+	drifted = true
+	rotation.y = shut_turn + deg_to_rad(22)
