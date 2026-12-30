@@ -118,6 +118,28 @@ func dormant() -> void:
 	g.queue_free()
 	await process_frame
 
+func title_and_fear() -> void:
+	check(ProjectSettings.get_setting("application/run/main_scene") == "res://menu.tscn", "the game opens on the menu")
+	var menu: Node = load("res://menu.tscn").instantiate()
+	root.add_child(menu)
+	current_scene = menu
+	await process_frame
+	check(menu.start.has_focus() and menu.quit.text == "Quit", "Start is focused, Quit is there")
+	menu.start.pressed.emit()
+	for i in 3: await process_frame
+	var g: Node = current_scene
+	check(g != null and g.scene_file_path == "res://main.tscn", "Start loads the game")
+	check(g.danger() == 0.0 and g.heart.volume_db <= -59.0, "no heartbeat while she is calm")
+	g.fire("use:phone")
+	g.use("key")
+	g.enemy.position = g.player.position + Vector3(3, 0, 0)
+	g.enemy_delay = 100.0
+	for i in 120: await physics_frame
+	check(g.danger() > 0.8 and g.heart.volume_db > -10.0 and g.hiss.volume_db > -20.0, "heartbeat and static rise as she nears")
+	g.queue_free()
+	current_scene = null
+	await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -147,6 +169,7 @@ func _initialize() -> void:
 	await interactions()
 	await back_way()
 	await dormant()
+	await title_and_fear()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

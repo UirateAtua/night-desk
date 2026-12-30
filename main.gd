@@ -40,6 +40,8 @@ var note_panel: PanelContainer
 var breath: ProgressBar
 var sounds := {}
 var room_loop: AudioStreamPlayer
+var heart: AudioStreamPlayer  # both silent until she is a danger
+var hiss: AudioStreamPlayer
 # Decibels. Her steps and the scares sit well above the room tone.
 const MIX := {
 	"ambient_drone": -8.0, "fluorescent_buzz": -13.0, "pipe_hum": -11.0, "water_drip": 0.0,
@@ -76,6 +78,8 @@ func _ready() -> void:
 	LevelBuilder.retro(self)
 	_sound("ambient_drone", true).volume_db = BED
 	sounds.erase("ambient_drone")  # the bed is never stopped by an event
+	heart = _fear_loop("heartbeat")
+	hiss = _fear_loop("static")
 	fire("start")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -284,13 +288,15 @@ func _build_game_over() -> void:
 	title.add_theme_color_override("font_color", Color("cfb785"))
 	game_over.add_child(title)
 	var again := _label(28, Control.PRESET_HCENTER_WIDE, 60)
-	again.text = "R  to try again"
+	again.text = "R  to try again      M  for the menu"
 	again.add_theme_color_override("font_color", Color("8c1d14"))
 	game_over.add_child(again)
 
 func _caught() -> void:
 	state = "caught"
 	_sound("caught")
+	heart.stop()
+	hiss.stop()
 	hud.visible = false
 	game_over.visible = true
 	get_node("/root/PostFX").damage(1.0)
@@ -353,6 +359,30 @@ func toggle_wall(id: String) -> bool:
 func say(text: Array) -> void:
 	say_queue = text.duplicate()
 	say_time = 0.0
+
+# A dry loop outside the room reverb: these are in your head, not the building.
+func _fear_loop(id: String) -> AudioStreamPlayer:
+	var p: AudioStreamPlayer = _sound(id, true)
+	sounds.erase(id)
+	p.bus = "Master"
+	p.volume_db = -60.0
+	return p
+
+# 0 while she is no threat, up to 1 as she closes in.
+func danger() -> float:
+	if state != "hunted":
+		return 0.0
+	return clampf(1.0 - (enemy.position.distance_to(player.position) - 2.0) / 14.0, 0.15, 1.0)
+
+func _fear(delta: float) -> void:
+	var near := danger()
+	var heart_db := lerpf(-22.0, 2.0, near) if near > 0.0 else -60.0
+	var hiss_db := lerpf(-34.0, -10.0, near) if near > 0.0 else -60.0
+	if state == "calm" and noticed and can_see_her():
+		hiss_db = -26.0  # the tape does not like her
+	heart.volume_db = move_toward(heart.volume_db, heart_db, 40.0 * delta)
+	heart.pitch_scale = lerpf(1.0, 1.7, near)
+	hiss.volume_db = move_toward(hiss.volume_db, hiss_db, 60.0 * delta)
 
 func _sound(id: String, loop := false, at = null) -> Node:
 	var p: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
@@ -438,6 +468,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_R: get_tree().reload_current_scene()
+			KEY_M:
+				if state in ["caught", "escaped"]:
+					get_tree().change_scene_to_file("res://menu.tscn")
 			KEY_ESCAPE:
 				if reading: close_note()
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -513,6 +546,7 @@ func _process(delta: float) -> void:
 		_enter_room(room)
 	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
 	_flicker(delta)
+	_fear(delta)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
