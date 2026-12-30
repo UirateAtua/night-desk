@@ -173,12 +173,13 @@ static func _doorway(root: Node3D, level: Level, c: Vector2i, wall: String) -> v
 static func _prop(root: Node3D, level: Level, prop: Dictionary) -> void:
 	var info: Dictionary = Kit.PROPS[prop.id]
 	var turn: float = Kit.SIDES[prop.side]
-	var node := model(root, info.model, Vector3.ZERO, turn, info.get("scale", 1.0))
+	var node := model(root, info.model, Vector3.ZERO, turn + info.get("turn", 0.0), info.get("scale", 1.0))
+	node.rotation.x = info.get("tilt", 0.0)
 	var b: AABB = Transform3D(node.transform.basis) * bounds(node)  # rotated and scaled, at the origin
 	# Push the model until its back touches the wall.
 	var toward := Vector3(0, 0, -1).rotated(Vector3.UP, turn).round()
 	var reach := maxf(b.position.dot(toward), b.end.dot(toward))
-	node.position = level.center(Vector2i(prop.cell[0], prop.cell[1])) + toward * (Level.CELL / 2 - reach) + Vector3(0, info.get("y", 0.0), 0)
+	node.position = level.center(Vector2i(prop.cell[0], prop.cell[1])) + toward * (Level.CELL / 2 - reach - info.get("out", 0.0)) + Vector3(0, info.get("y", 0.0), 0)
 	if prop.get("loose", false):  # it is not always where you left it
 		node.add_to_group("loose", true)
 	if prop.has("text"):  # readable; main.gd makes it usable

@@ -264,10 +264,10 @@
   {
    "id": "notice_board",
    "cell": [
-    9,
-    8
+    12,
+    6
    ],
-   "side": "s"
+   "side": "e"
   },
   {
    "id": "wheelchair",
@@ -277,6 +277,46 @@
    ],
    "side": "n",
    "loose": true
+  },
+  {
+   "id": "chair",
+   "cell": [
+    4,
+    3
+   ],
+   "side": "e"
+  },
+  {
+   "id": "altar",
+   "cell": [
+    9,
+    8
+   ],
+   "side": "s"
+  },
+  {
+   "id": "dagger",
+   "cell": [
+    9,
+    8
+   ],
+   "side": "s"
+  },
+  {
+   "id": "candles",
+   "cell": [
+    8,
+    3
+   ],
+   "side": "e"
+  },
+  {
+   "id": "doll",
+   "cell": [
+    4,
+    6
+   ],
+   "side": "w"
   }
  ],
  "locked": [
