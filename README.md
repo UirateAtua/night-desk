@@ -1,6 +1,6 @@
 # Night Desk
 
-A short first-person horror opening, made with Godot 4.4.
+A short first-person horror opening, made with Godot 4.8.
 
 Answer the phone, rub out the wall, get the stair key from records, and get back out.
 

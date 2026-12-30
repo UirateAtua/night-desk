@@ -14,6 +14,7 @@ func _initialize() -> void:
 	root.name = name
 	LevelBuilder.build(Level.read("res://levels/%s.json" % name), root)
 	_own(root, root)
+	DirAccess.make_dir_recursive_absolute("res://levels/baked")
 	var scene := PackedScene.new()
 	scene.pack(root)
 	var err := ResourceSaver.save(scene, out)
