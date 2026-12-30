@@ -40,11 +40,16 @@ static func errors(level: Level) -> Array[String]:
 	for room in level.rooms:
 		if not dressed.has(room.id):
 			out.append(room.id + ": needs at least one prop")
+	for fixture in level.screens + level.sharpeners:
+		var c := Vector2i(fixture.cell[0], fixture.cell[1])
+		var toward: Vector2i = {"n": Vector2i.UP, "s": Vector2i.DOWN, "w": Vector2i.LEFT, "e": Vector2i.RIGHT}[fixture.side]
+		if level.at(c) == "#" or level.at(c + toward) != "#":
+			out.append("screens and sharpeners hang on a wall: %s" % c)
 	out.append_array(texture_errors())
 	for y in level.grid.size():
 		for x in level.grid[y].length():
 			var c := Vector2i(x, y)
-			if not level.at(c) in ["#", "A", "b", "S"] and level.room_at(c).is_empty():
+			if not level.at(c) in ["#", "A", "b", "c", "S"] and level.room_at(c).is_empty():
 				out.append("floor outside any room at %s" % c)
 	if out.is_empty() and not finishable(level):
 		out.append("no way to reach a win event")
@@ -88,7 +93,7 @@ static func texture_errors() -> Array[String]:
 # Searches every mix of position, flags, drawn walls and spare pencil lines,
 # following the level's own events until one of them wins.
 static func finishable(level: Level) -> bool:
-	var slots := level.find("A") + level.find("b")
+	var slots := level.find("A") + level.find("b") + level.find("c")
 	var drawn := 0
 	for i in level.find("A").size():
 		drawn |= 1 << i

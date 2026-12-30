@@ -10,5 +10,6 @@
 - The level must be finishable: phone, then key, then exit, counting pencil lines.
 - Models come only from `models/` (CC0, see `SOURCES.md`); register them in `kit.gd`.
 - `events` in the level file drive the story. The lint follows them to a `win`.
+- `screens` and `sharpeners` hang on a wall; screens block sight, not walking.
 - Pencil walls fill one cell, so passages with one are one cell wide.
 - After any change run the tests, then `tools/photo.gd` and look at the pictures.

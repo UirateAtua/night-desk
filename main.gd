@@ -22,6 +22,13 @@ var punch := 0.0
 var focus := 0.0
 var sway := FastNoiseLite.new()
 var sway_time := 0.0
+var lead := 1          # strokes left in the pencil
+var passes := 0        # times you have come into the service passage
+var lurking := false   # waiting in the alcove
+var lurk_time := 0.0
+var ambushed := false
+var pace := 2.7
+var held := false      # she is up against one of your lines
 var player: Player
 var cam: Camera3D
 var enemy: Node3D
@@ -60,6 +67,7 @@ const MIX := {
 	"pencil_draw": -6.0, "pencil_erase": -6.0, "wall_grind": -9.0, "radio_click": -6.0,
 	"phone_ring": -3.0, "door_clunk": -2.0, "caught": 0.0,
 }
+const LEAD_MAX := 2
 const BED := -20.0  # a drone under every room, so silence never goes flat
 
 func _ready() -> void:
@@ -67,9 +75,9 @@ func _ready() -> void:
 	level = Level.read("res://levels/opening.json")
 	for problem in Lint.errors(level):
 		push_error("level: " + problem)
-	var cells := level.find("A") + level.find("b")
+	var cells := level.find("A") + level.find("b") + level.find("c")
 	for i in cells.size():
-		slots["AB"[i]] = cells[i]
+		slots["ABC"[i]] = cells[i]
 	Mix.setup(level)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Hum"), 0.0)
 	_build_world()
@@ -163,6 +171,13 @@ func _build_usables() -> void:
 		var at: Vector3 = level.center(level.find(level.items[item])[0]) + box[0]
 		Interactable.make(self, at, box[1], box[2], use.bind(item),
 			func(): return not level.matching("use:" + item, flags).is_empty())
+	for spot in level.sharpeners:
+		var toward := Vector3(0, 0, -1).rotated(Vector3.UP, Kit.SIDES[spot.side]).round()
+		var at := level.center(Vector2i(spot.cell[0], spot.cell[1])) + toward * 0.93 + Vector3(0, 1.3, 0)
+		LevelBuilder.box(self, at, Vector3(0.16, 0.2, 0.12), "rust", false)
+		LevelBuilder.box(self, at - toward * 0.07, Vector3(0.05, 0.05, 0.02), "#cfb785", false)
+		Interactable.make(self, at - toward * 0.05, Vector3(0.4, 0.4, 0.3), "Sharpen pencil", sharpen,
+			func(): return pencil and lead < LEAD_MAX)
 	for c in level.find("D"):
 		var across := level.at(c + Vector2i.LEFT) != "#"
 		doors[c] = Door.make(self, level.center(c), c, PI / 2 if across else 0.0, toggle_door.bind(c))
@@ -171,6 +186,11 @@ func _build_usables() -> void:
 		if is_ancestor_of(paper):
 			var at: Vector3 = paper.transform * LevelBuilder.bounds(paper).get_center()
 			Interactable.make(self, at + Vector3(0, 0.08, 0), Vector3(0.55, 0.2, 0.55), "Read", read_note.bind(paper.get_meta("note")))
+
+func sharpen() -> void:
+	lead = LEAD_MAX
+	_sound("pencil_draw")
+	say(["The point is sharp again."])
 
 func toggle_door(c: Vector2i) -> void:
 	var door: Door = doors[c]
@@ -380,9 +400,10 @@ func _draw_plan() -> void:
 				plan.draw_rect(_plan_rect(Vector2i(x, y)), Color(0.72, 0.7, 0.6))
 	for id in walls:
 		var r := _plan_rect(slots[id]).grow(-8)
-		plan.draw_rect(r, Color(0.1, 0.12, 0.2) if walls[id].drawn else Color(0.2, 0.3, 0.7), walls[id].drawn, -1.0 if walls[id].drawn else 3.0)
+		var ink := Color(0.7, 0.1, 0.1) if held else Color(0.1, 0.12, 0.2)  # red: she is at it
+		plan.draw_rect(r, ink if walls[id].drawn else Color(0.2, 0.3, 0.7), walls[id].drawn, -1.0 if walls[id].drawn else 3.0)
 	plan.draw_circle(_to_plan(Vector2(player.position.x, player.position.z) / Level.CELL), 7, Color(0.7, 0.1, 0.1))
-	plan.draw_string(font, Vector2(30, 40), "PENCIL LINES: %d" % lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.BLACK)
+	plan.draw_string(font, Vector2(30, 40), "PENCIL LINES: %d     LEAD: %d" % [lines, lead], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.BLACK)
 	plan.draw_string(font, Vector2(30, plan.size.y - 30), "Click a blue or black square to draw or erase it.   Q closes.", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.BLACK)
 
 func _plan_input(event: InputEvent) -> void:
@@ -408,10 +429,14 @@ func toggle_wall(id: String) -> bool:
 	else:
 		var blocked: bool = level.cell_of(player.position) == slots[id]
 		blocked = blocked or (enemy.visible and level.cell_of(enemy.position) == slots[id])
-		if lines == 0 or blocked:
-			say(["No line left." if lines == 0 else "Someone is standing on the line."])
+		if lines == 0 or lead == 0 or blocked:
+			var why := "Someone is standing on the line."
+			if lines == 0: why = "No line left."
+			elif lead == 0: why = "The pencil is blunt. Sharpen it."
+			say([why])
 			return false
 		lines -= 1
+		lead -= 1
 		_set_wall(id, true)
 		rub_time = 8.0
 		_sound("pencil_draw")
@@ -593,6 +618,13 @@ func _hunt(delta: float) -> void:
 	var to := level.cell_of(here)
 	var route := level.path(from, to, blocked)
 	var goal := here
+	if lurking:
+		_lurk(delta, here)
+		return
+	var stopped := from != to and route.is_empty()
+	if stopped and not held:
+		say(["Something scratches at your line."])
+	held = stopped
 	if from != to:
 		if route.is_empty():
 			# A pencil wall holds her only for a while: she rubs it out.
@@ -616,7 +648,7 @@ func _hunt(delta: float) -> void:
 		if anim.current_animation != "walk":
 			anim.play("walk")
 		enemy.look_at(goal, Vector3.UP, true)
-		enemy.position = enemy.position.move_toward(goal, 2.7 * delta)
+		enemy.position = enemy.position.move_toward(goal, pace * delta)
 	enemy_step_time -= delta
 	if enemy_step_time <= 0 and still_time <= 0.5:
 		_her_step()
@@ -654,13 +686,23 @@ func _flicker(delta: float) -> void:
 		if left <= 0.0 and randf() < (chance * 8.0 + (1.5 if near else 0.0)) * delta:
 			left = randf_range(0.15, 0.5)
 		lamp.set_meta("burst", left)
+		if lamp.get_meta("dead", false):
+			lamp.light_energy = 0.0
+			continue
 		var dim := 1.0
 		if left > 0.0:  # steps of a tenth of a second, never fully dark
 			dim = 0.3 if int(left * 10.0) % 2 == 0 else 0.75
 		lamp.light_energy = lamp.get_meta("base") * dim
 
 func _enter_room(room: Dictionary) -> void:
+	var previous := room_id
 	room_id = room.id
+	if room.id == "service" and previous != "alcove":
+		passes += 1
+		if passes >= 2:
+			_vary()
+		if state == "hunted" and not ambushed:
+			_lie_in_wait()
 	if visited.has(room.id):
 		_drift_door(room)
 	visited[room.id] = true
@@ -704,3 +746,52 @@ func _breathe(delta: float) -> void:
 	var goal := lerpf(-26.0, 0.0, tired) if tired > 0.1 and state != "caught" else -60.0
 	breathing.volume_db = move_toward(breathing.volume_db, goal, 40.0 * delta)
 	breathing.pitch_scale = lerpf(0.9, 1.5, 1.0 if player.winded else tired)
+
+# The passage is never quite as you left it. Seeded by the count, so the same
+# visit always changes the same way: a lamp dies, the chair moves, a door shuts.
+func _vary() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = passes * 7919
+	var lamps := get_tree().get_nodes_in_group("lamp").filter(
+		func(l): return is_ancestor_of(l) and l.get_meta("room", "") == "service")
+	for i in lamps.size():
+		var dead: bool = i == passes % lamps.size()
+		lamps[i].set_meta("dead", dead)
+		lamps[i].get_node(lamps[i].get_meta("glow")).visible = not dead
+	for chair: Node3D in get_tree().get_nodes_in_group("loose"):
+		if is_ancestor_of(chair):
+			var cells := [6, 8, 9].filter(func(x): return x != level.cell_of(chair.position).x)
+			var x: int = cells[rng.randi() % cells.size()]
+			chair.position.x += (x - level.cell_of(chair.position).x) * Level.CELL
+	for c in doors:
+		var taken: bool = enemy.visible and level.cell_of(enemy.position) == c
+		if doors[c].open and not taken and level.center(c).distance_to(player.position) > 2.0:
+			doors[c].set_open(false)
+			break
+
+# Once, when you think you have got clear: she is already in the alcove.
+# Only if you cannot see either where she was or where she goes.
+func _lie_in_wait() -> void:
+	var lair := level.center(level.find("c")[0] + Vector2i.DOWN)
+	var up := Vector3(0, 1.2, 0)
+	var far := level.center(level.find("c")[0]).distance_to(player.position) > 3.0
+	if walls.C.drawn or not far or not behind_wall(enemy.position + up) or not behind_wall(lair + up):
+		return
+	ambushed = true
+	lurking = true
+	lurk_time = 10.0
+	enemy_delay = 0.0
+	enemy.position = lair
+	enemy.rotation.y = PI
+	anim.play("idle")
+	_sound("knock", false, lair + up)
+
+# Still and silent until you are level with the mouth, then quicker than a walk.
+# A line across the mouth shuts her in.
+func _lurk(delta: float, here: Vector3) -> void:
+	lurk_time -= delta
+	var mouth := level.center(level.find("c")[0])
+	var beside := absf(here.x - mouth.x) < 1.0 and absf(here.z - mouth.z) < 2.5
+	if walls.C.drawn or beside or lurk_time <= 0.0:
+		lurking = false
+		pace = 3.2

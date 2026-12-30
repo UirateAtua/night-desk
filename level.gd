@@ -5,9 +5,10 @@ extends RefCounted
 const CELL := 2.0
 # '#' solid, '.' floor, P start, T phone desk, K key, X exit, E enemy,
 # A = pencil wall that starts drawn, b = pencil wall that starts empty,
-# D = doorway, S = stairs.
+# D = doorway, S = stairs, c = a second kind of empty pencil wall (the alcove).
+# "screens" are hanging sheets you walk round; "sharpeners" refill pencil lead.
 # "items" maps a usable thing to its symbol; "events" says what using it does.
-const SYMBOLS := "#.PTKXEAbDS"
+const SYMBOLS := "#.PTKXEAbcDS"
 
 var grid: Array
 var rooms: Array
@@ -16,6 +17,8 @@ var presets: Dictionary
 var items: Dictionary
 var events: Array
 var locks: Array  # doorways that stay shut until a flag is set
+var screens: Array
+var sharpeners: Array
 var scene := ""
 
 static func read(path: String) -> Level:
@@ -27,6 +30,8 @@ static func read(path: String) -> Level:
 	level.items = data.items
 	level.events = data.events
 	level.locks = data.get("locked", [])
+	level.screens = data.get("screens", [])
+	level.sharpeners = data.get("sharpeners", [])
 	level.scene = data.get("scene", "")
 	level.presets = JSON.parse_string(FileAccess.get_file_as_string("res://levels/presets.json"))
 	return level

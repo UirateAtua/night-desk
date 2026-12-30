@@ -18,7 +18,7 @@ Answer the phone, rub out the wall, get the stair key from records, and get back
 | Shift | Run (limited stamina) |
 | E | Use, open and close doors, read and put down notes |
 | F | Flashlight |
-| Q | Pencil plan: click a line to draw or erase it. You can't move while reading it |
+| Q | Pencil plan: click a line to draw or erase it. Drawing uses lead; refill at a sharpener. You can't move while reading it |
 | R | Restart |
 | M | Back to the menu, after being caught or escaping |
 | Esc | Free the mouse |
@@ -157,7 +157,7 @@ of movement. Sprint FOV kick is visible. Stamina exhaustion is audible.
 
 ---
 
-#### M13 — Level Sightlines & Loop Variation  `[ ]`
+#### M13 — Level Sightlines & Loop Variation  `[x]`
 **Tasks:**
 - Audit every room: no room fully visible from its doorway. Add corners,
   partial walls, furniture blind spots.
@@ -175,7 +175,7 @@ is visible on the 2nd traversal.
 
 ### Tier 3 — Systems (only if Tier 1–2 land well)
 
-#### M14 — Pencil-Plan as Horror Resource  `[ ]`
+#### M14 — Pencil-Plan as Horror Resource  `[x]`
 **Why:** Right now `Q` (pencil plan) is a puzzle. If drawing/erasing
 walls can *block the entity's path* or *create a shortcut*, it becomes
 a survival resource and a much stronger hook than "rub out the wall."

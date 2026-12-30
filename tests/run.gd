@@ -62,7 +62,7 @@ func interactions() -> void:
 	await process_frame
 
 # Walks the player between cell centres at running speed while the game ticks.
-func go(game: Node, cells: Array) -> void:
+func go(game: Node, cells: Array, speed := 3.6) -> void:
 	for c in cells:
 		var goal: Vector3 = game.level.center(c)
 		goal.y = game.player.position.y
@@ -72,7 +72,7 @@ func go(game: Node, cells: Array) -> void:
 			if ticks > 900:
 				check(false, "the walk to %s is blocked" % c)
 				return
-			game.player.position = game.player.position.move_toward(goal, 3.6 / 60.0)
+			game.player.position = game.player.position.move_toward(goal, speed / 60.0)
 			await physics_frame
 
 # Out through the service passage, which the key unlocks.
@@ -258,6 +258,48 @@ func key(code: Key, down: bool) -> InputEventKey:
 	e.pressed = down
 	return e
 
+# M13 and M14: the passage shifts, and the pencil decides the ambush.
+func loop_and_lead() -> void:
+	for draw in [false, true]:
+		var g: Node = load("res://main.tscn").instantiate()
+		root.add_child(g)
+		await process_frame
+		g.use("phone")
+		g.toggle_wall("A")
+		check(g.toggle_wall("B") and g.lead == 0, "drawing wears the lead down")
+		g.toggle_wall("B")
+		check(not g.toggle_wall("C"), "a blunt pencil draws nothing")
+		g.sharpen()
+		check(g.lead == 2, "sharpening refills it")
+		g.use("key")
+		g.enemy_delay = 100.0
+		var records: Dictionary = g.level.room_at(Vector2i(12, 4))
+		g.player.position = g.level.center(Vector2i(12, 6))
+		await process_frame
+		await physics_frame
+		check(g.lurking and g.level.cell_of(g.enemy.position) == Vector2i(9, 8), "she is waiting in the alcove")
+		g.toggle_door(Vector2i(5, 6))
+		if draw:
+			check(g.toggle_wall("C"), "the alcove can be drawn shut")
+		await go(g, [Vector2i(5, 6), Vector2i(4, 6), Vector2i(4, 4), Vector2i(1, 4)], 2.3)
+		if draw:
+			g.use("exit")
+			check(g.state == "escaped", "shutting her in, you can walk out")
+		else:
+			check(g.state == "caught", "walking past an open alcove gets you caught")
+
+		if draw:
+			var chair: Node3D = get_nodes_in_group("loose").filter(func(n): return g.is_ancestor_of(n))[0]
+			var was := chair.position
+			g._enter_room(records)
+			g.toggle_door(Vector2i(11, 4))
+			g._enter_room(g.level.room_at(Vector2i(7, 6)))
+			check(g.passes == 2 and chair.position != was, "second time through, the chair has moved")
+			check(get_nodes_in_group("lamp").filter(func(l): return g.is_ancestor_of(l) and l.get_meta("dead", false)).size() == 1, "and a lamp is out")
+			check(not g.doors[Vector2i(11, 4)].open, "and an open door has shut")
+		g.queue_free()
+		await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -290,6 +332,7 @@ func _initialize() -> void:
 	await title_and_fear()
 	await presence()
 	await sound_and_feel()
+	await loop_and_lead()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

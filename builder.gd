@@ -95,7 +95,7 @@ static func retro(root: Node) -> void:
 				materials[from] = m
 			mesh.set_surface_override_material(i, materials[from])
 
-static func light(root: Node3D, pos: Vector3, color: Color, energy: float, reach: float, flicker := 0.0) -> void:
+static func light(root: Node3D, pos: Vector3, color: Color, energy: float, reach: float, flicker := 0.0) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = color
@@ -105,6 +105,7 @@ static func light(root: Node3D, pos: Vector3, color: Color, energy: float, reach
 	l.set_meta("flicker", flicker)
 	l.add_to_group("lamp", true)
 	root.add_child(l)
+	return l
 
 static func build(level: Level, root: Node3D) -> void:
 	var k := Level.CELL
@@ -140,10 +141,16 @@ static func build(level: Level, root: Node3D) -> void:
 		for cell in room.lights:
 			var at := level.center(Vector2i(cell[0], cell[1]))
 			model(root, "bulb_hanging", at + Vector3(0, H - 1.11 * 0.6, 0), 0.0, 0.6)
-			box(root, at + Vector3(0, H - 0.64, 0), Vector3(0.07, 0.09, 0.07), "#" + look.light, false)
-			light(root, at + Vector3(0, 2.2, 0), Color(look.light), look.energy, 6, look.flicker)
+			var glow := box(root, at + Vector3(0, H - 0.64, 0), Vector3(0.07, 0.09, 0.07), "#" + look.light, false)
+			var lamp := light(root, at + Vector3(0, 2.2, 0), Color(look.light), look.energy, 6, look.flicker)
+			lamp.set_meta("room", room.id)
+			lamp.set_meta("glow", lamp.get_path_to(glow) if lamp.is_inside_tree() else NodePath("../" + glow.name))
 	for prop in level.props:
 		_prop(root, level, prop)
+	for screen in level.screens:  # reaches just past half way: walk round it
+		var toward := Vector3(0, 0, -1).rotated(Vector3.UP, Kit.SIDES[screen.side]).round()
+		var at := level.center(Vector2i(screen.cell[0], screen.cell[1])) + Vector3(0.8, 1.5, 0)
+		box(root, at + toward * 0.4, Vector3(0.05, H, 1.2), "concrete", false)
 
 static func _desk(root: Node3D, mid: Vector3) -> void:
 	model(root, "desk_metal", mid)
@@ -172,6 +179,8 @@ static func _prop(root: Node3D, level: Level, prop: Dictionary) -> void:
 	var toward := Vector3(0, 0, -1).rotated(Vector3.UP, turn).round()
 	var reach := maxf(b.position.dot(toward), b.end.dot(toward))
 	node.position = level.center(Vector2i(prop.cell[0], prop.cell[1])) + toward * (Level.CELL / 2 - reach) + Vector3(0, info.get("y", 0.0), 0)
+	if prop.get("loose", false):  # it is not always where you left it
+		node.add_to_group("loose", true)
 	if prop.has("text"):  # readable; main.gd makes it usable
 		node.set_meta("note", prop.text)
 		node.add_to_group("note", true)
