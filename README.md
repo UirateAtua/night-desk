@@ -10,4 +10,6 @@ Answer the phone, rub out the wall, get the stair key from records, and get back
 
 Open `project.godot` in Godot and press F5. Test: `godot --headless --import`, then `godot --headless -s tests/run.gd`.
 
+The picture is 360 lines of 3D with nearest upscaling, under a VHS filter (`post_fx.gd`, `post.gdshader`). HUD text stays sharp.
+
 Levels are text files in `levels/`; see `AGENTS.md`. Models are CC0 PSX assets by hoakit (`models/SOURCES.md`). `tools/bake.gd` writes an editable scene of a level. Sounds come from the earlier `stushevatsya` project.

@@ -130,8 +130,6 @@ func _build_player() -> void:
 	player.position = level.center(level.find("P")[0]) + Vector3(0, 0.05, 0)
 	player.rotation.y = deg_to_rad(-15)
 	add_child(player)
-	# Low internal resolution for a grainy, old-console picture.
-	get_viewport().scaling_3d_scale = 0.4
 
 func _build_enemy() -> void:
 	enemy = LevelBuilder.model(self, "patient", level.center(level.find("E")[0]))
@@ -154,14 +152,6 @@ func _label(size: int, preset: int, offset: float) -> Label:
 	return l
 
 func _build_ui() -> void:
-	var filter := CanvasLayer.new()
-	var screen := ColorRect.new()
-	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.material = ShaderMaterial.new()
-	screen.material.shader = preload("res://post.gdshader")
-	filter.add_child(screen)
-	add_child(filter)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)

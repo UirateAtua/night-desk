@@ -32,6 +32,11 @@ func _initialize() -> void:
 	level.props = [{"id": "piano", "cell": [1, 2], "side": "w"}]
 	check(not Lint.errors(level).is_empty(), "lint rejects a prop outside the kit")
 
+	await process_frame
+	var fx: Node = root.get_node_or_null("PostFX")
+	check(fx != null and fx.layer == 1, "the VHS filter is an autoload, above any scene")
+	check(root.scaling_3d_mode == Viewport.SCALING_3D_MODE_NEAREST, "3D is upscaled with nearest filtering")
+
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()
 		root.add_child(g)
