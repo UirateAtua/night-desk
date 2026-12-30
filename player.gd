@@ -8,6 +8,8 @@ signal stepped
 const WALK := 2.3
 const SPRINT := 3.6
 const REACH := 2.4
+const ACCEL := 12.0     # m/s per second: a short lean into each step
+const DECEL := 16.0
 const DRAIN := 0.22     # stamina per second sprinting: about 4.5 s from full
 const RECOVER := 0.16   # about 6 s back to full
 const REST := 0.35      # once empty, this much must return before sprinting
@@ -17,6 +19,7 @@ var torch := SpotLight3D.new()
 var ray := RayCast3D.new()
 var stamina := 1.0
 var winded := false
+var running := false
 var frozen := false     # reading roots you to the spot
 var bob := 0.0
 var step_time := 0.0
@@ -67,8 +70,9 @@ func move(delta: float) -> void:
 		var x := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 		var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 		dir = (basis * Vector3(x, 0, z)).normalized()
-	var running := sprint(dir != Vector3.ZERO and Input.is_physical_key_pressed(KEY_SHIFT), delta)
-	velocity = dir * (SPRINT if running else WALK)
+	running = sprint(dir != Vector3.ZERO and Input.is_physical_key_pressed(KEY_SHIFT), delta)
+	var wanted := dir * (SPRINT if running else WALK)
+	velocity = Vector3.ZERO if frozen else velocity.move_toward(wanted, (ACCEL if dir != Vector3.ZERO else DECEL) * delta)
 	move_and_slide()
 	# Head bob while walking, slow breathing when still.
 	var pace := 13.0 if running else 9.0

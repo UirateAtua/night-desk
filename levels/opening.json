@@ -262,7 +262,8 @@
    "on": "start",
    "do": [
     {
-     "loop": "phone_ring"
+     "loop": "phone_ring",
+     "at": "T"
     },
     {
      "objective": "Answer the phone."
@@ -280,7 +281,8 @@
      "stop": "phone_ring"
     },
     {
-     "sound": "radio_click"
+     "sound": "radio_click",
+     "at": "T"
     },
     {
      "pencil": true

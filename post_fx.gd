@@ -49,6 +49,10 @@ func _apply() -> void:
 	material.set_shader_parameter("grain", grain * 0.3)
 	material.set_shader_parameter("roll", roll)
 
+# The edges close in a little while you are looking at something usable.
+func set_focus(amount: float) -> void:
+	material.set_shader_parameter("vignette", 0.7 + 0.2 * amount)
+
 # Works from the real pixel height, so the texel size stays put when resized.
 func _fit() -> void:
 	var height := maxf(1.0, get_window().size.y)

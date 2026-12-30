@@ -164,10 +164,10 @@ func presence() -> void:
 
 	g.player.position = g.level.center(Vector2i(8, 3))
 	await physics_frame
-	check(not g.behind_wall(g.enemy.position + Vector3(0, 1.2, 0)) and g._her_step().bus == "World", "her steps are clear in the open")
+	check(not g.behind_wall(g.enemy.position + Vector3(0, 1.2, 0)) and g._her_step().bus == "her_room", "her steps are clear in the open")
 	g.player.position = g.level.center(Vector2i(2, 3))
 	await physics_frame
-	check(g._her_step().bus == "Muffled", "and muffled through walls")
+	check(g._her_step().bus == "her_room_muffled", "and muffled through walls")
 
 	var service := Vector2i(5, 6)
 	var reception: Dictionary = g.level.room_at(Vector2i(2, 3))
@@ -197,7 +197,66 @@ func presence() -> void:
 	await process_frame
 
 func steps(g: Node) -> int:
-	return g.get_children().filter(func(n): return n is AudioStreamPlayer3D and n.stream.resource_path == "" and n.unit_size == 4.0).size()
+	return g.get_children().filter(func(n): return n.is_in_group("steps")).size()
+
+# M11 and M12: sound has a place, and moving has weight.
+func sound_and_feel() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	for i in 90: await process_frame
+	await create_timer(0.6).timeout
+	var ring: AudioStreamPlayer3D = g.sounds.phone_ring
+	var hum := AudioServer.get_bus_index("Hum")
+	check(AudioServer.get_bus_volume_db(hum) < -9.0, "the room tone ducks while the phone rings")
+	check(ring.bus == "reception", "the phone rings from the desk, with reception's reverb")
+	g.use("phone")
+	await create_timer(0.6).timeout
+	check(AudioServer.get_bus_volume_db(hum) > -1.0, "and comes back after")
+
+	var c := Vector2i(11, 4)
+	g.player.position = g.level.center(c) + Vector3(-2, 0, 0)
+	var beyond: AudioStreamPlayer3D = g._sound("knock", false, g.level.center(c) + Vector3(2, 1, 0))
+	await physics_frame
+	await physics_frame
+	check(beyond.bus == "records_muffled", "a shut door muffles what is behind it")
+	g.toggle_door(c)
+	for i in 60: await physics_frame
+	beyond = g._sound("knock", false, g.level.center(c) + Vector3(2, 1, 0))
+	await physics_frame
+	await physics_frame
+	check(beyond.bus == "records", "and an open one does not")
+
+	var p: Player = g.player
+	p.position = g.level.center(Vector2i(7, 4))
+	p.rotation.y = -PI / 2
+	Input.parse_input_event(key(KEY_W, true))
+	Input.parse_input_event(key(KEY_SHIFT, true))
+	Input.flush_buffered_events()
+	await physics_frame
+	await physics_frame
+	check(p.velocity.length() > 0.0 and p.velocity.length() < Player.WALK, "you build up speed")
+	for i in 40: await physics_frame
+	await create_timer(0.5).timeout
+	check(g.base_fov > 77.0, "sprinting widens the view")
+	Input.parse_input_event(key(KEY_W, false))
+	Input.parse_input_event(key(KEY_SHIFT, false))
+	Input.flush_buffered_events()
+	await physics_frame
+	await physics_frame
+	check(p.velocity.length() > 0.0, "and glide to a stop")
+	p.stamina = 0.0
+	p.winded = true
+	await create_timer(1.0).timeout
+	check(g.breathing.volume_db > -8.0, "being out of breath is audible")
+	g.queue_free()
+	await process_frame
+
+func key(code: Key, down: bool) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = down
+	return e
 
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
@@ -230,6 +289,7 @@ func _initialize() -> void:
 	await dormant()
 	await title_and_fear()
 	await presence()
+	await sound_and_feel()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

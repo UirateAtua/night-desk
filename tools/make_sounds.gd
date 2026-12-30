@@ -1,5 +1,5 @@
 extends SceneTree
-# godot --headless -s tools/make_sounds.gd : synthesises the heartbeat and static.
+# godot --headless -s tools/make_sounds.gd : synthesises the heartbeat, static and breath.
 const RATE := 22050
 
 func _initialize() -> void:
@@ -23,6 +23,19 @@ func _initialize() -> void:
 		hiss[i] = (white - last) * 0.22 + (white * 0.6 if rng.randf() < 0.0015 else 0.0)
 		last = white
 	save("static", hiss)
+	# One breath: in, a short hold, a longer and louder out.
+	var breath := PackedFloat32Array()
+	breath.resize(int(RATE * 2.2))
+	var soft := 0.0
+	var softer := 0.0
+	for i in breath.size():
+		var t := float(i) / RATE
+		var into := sin(PI * clampf(t / 0.8, 0.0, 1.0))
+		var out := sin(PI * clampf((t - 0.95) / 1.1, 0.0, 1.0))
+		soft = lerpf(soft, rng.randf_range(-1.0, 1.0), 0.35)
+		softer = lerpf(softer, soft, 0.08)
+		breath[i] = (soft - softer) * (into * 0.55 + out * 0.9)
+	save("breath", breath)
 	quit()
 
 func save(id: String, samples: PackedFloat32Array) -> void:

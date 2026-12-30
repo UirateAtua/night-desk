@@ -14,7 +14,14 @@ var exit_body: Node3D
 var doors := {}  # cell -> Door
 var door_wait := 0.0
 var reading := false
-var reverb := AudioEffectReverb.new()
+var heard_step := 0.0  # seconds the room tone stays ducked after her step
+var hand := Hand.new()
+var breathing: AudioStreamPlayer
+var base_fov := 72.0
+var punch := 0.0
+var focus := 0.0
+var sway := FastNoiseLite.new()
+var sway_time := 0.0
 var player: Player
 var cam: Camera3D
 var enemy: Node3D
@@ -44,7 +51,6 @@ var note: Label
 var note_panel: PanelContainer
 var breath: ProgressBar
 var sounds := {}
-var room_loop: AudioStreamPlayer
 var heart: AudioStreamPlayer  # both silent until she is a danger
 var hiss: AudioStreamPlayer
 # Decibels. Her steps and the scares sit well above the room tone.
@@ -64,22 +70,8 @@ func _ready() -> void:
 	var cells := level.find("A") + level.find("b")
 	for i in cells.size():
 		slots["AB"[i]] = cells[i]
-	var bus := AudioServer.get_bus_index("World")
-	if bus < 0:
-		AudioServer.add_bus()
-		bus = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(bus, "World")
-	else:
-		AudioServer.remove_bus_effect(bus, 0)
-	AudioServer.add_bus_effect(bus, reverb)
-	if AudioServer.get_bus_index("Muffled") < 0:  # for what is heard through a wall
-		AudioServer.add_bus()
-		var muffled := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(muffled, "Muffled")
-		AudioServer.set_bus_send(muffled, "World")
-		var low := AudioEffectLowPassFilter.new()
-		low.cutoff_hz = 700.0
-		AudioServer.add_bus_effect(muffled, low)
+	Mix.setup(level)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Hum"), 0.0)
 	_build_world()
 	_build_player()
 	_build_enemy()
@@ -89,8 +81,12 @@ func _ready() -> void:
 		_set_wall(id, level.at(slots[id]) == "A")
 	_build_usables()
 	LevelBuilder.retro(self)
-	_sound("ambient_drone", true).volume_db = BED
+	var bed: AudioStreamPlayer = _sound("ambient_drone", true)
+	bed.volume_db = BED
+	bed.bus = "Hum"
 	sounds.erase("ambient_drone")  # the bed is never stopped by an event
+	_room_tones()
+	breathing = _fear_loop("breath")
 	heart = _fear_loop("heartbeat")
 	hiss = _fear_loop("static")
 	fire("start")
@@ -236,16 +232,43 @@ func _watch(delta: float) -> void:
 func _her_step() -> AudioStreamPlayer3D:
 	var p: AudioStreamPlayer3D = _sound("enemy_step", false, enemy.position + Vector3(0, 0.2, 0))
 	p.unit_size = 4.0
-	p.max_distance = 28.0
 	p.panning_strength = 2.0
-	if behind_wall(enemy.position + Vector3(0, 1.2, 0)):
-		p.bus = "Muffled"
-		p.volume_db -= 4.0
+	p.add_to_group("steps")
+	heard_step = 0.7
 	return p
 
+# Anything solid between your ears and the sound, short of the sound itself.
 func behind_wall(at: Vector3) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(cam.global_position, at, 1, [player.get_rid(), enemy_block.get_rid()])
-	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and hit.position.distance_to(at) > 0.7
+
+# Sends a placed sound to its room's reverb, muffled if something is in the way.
+func route(p: AudioStreamPlayer3D) -> void:
+	var bus: String = p.get_meta("bus")
+	p.bus = bus + "_muffled" if behind_wall(p.position) else bus
+
+func _room_bus(at: Vector3) -> String:
+	return level.room_at(level.cell_of(at)).get("id", "World")
+
+# Every room hums from its own lamp, so you hear the next one through the wall.
+func _room_tones() -> void:
+	for room in level.rooms:
+		if room.sound == "ambient_drone":
+			continue  # that is the bed, already everywhere
+		var lamp: Array = room.lights[0]
+		var p: AudioStreamPlayer3D = _sound(room.sound, true, level.center(Vector2i(lamp[0], lamp[1])) + Vector3(0, 2.2, 0))
+		sounds.erase(room.sound)
+		p.unit_size = 3.0
+		p.max_distance = 16.0
+		p.set_meta("bus", "Hum")
+
+# The room tone drops away under her steps and the phone, so those read.
+func _duck(delta: float) -> void:
+	heard_step -= delta
+	var bus := AudioServer.get_bus_index("Hum")
+	var goal := -10.0 if heard_step > 0.0 or sounds.has("phone_ring") else 0.0
+	AudioServer.set_bus_volume_db(bus, move_toward(AudioServer.get_bus_volume_db(bus), goal, 30.0 * delta))
 
 func _label(size: int, preset: int, offset: float) -> Label:
 	var l := Label.new()
@@ -265,6 +288,13 @@ func _build_ui() -> void:
 	add_child(layer)
 	hud = layer
 	_build_game_over()
+	var held := CanvasLayer.new()
+	held.layer = 0  # under the VHS filter, like the rest of the world
+	add_child(held)
+	hand.player = player
+	hand.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held.add_child(hand)
 	objective = _label(20, Control.PRESET_TOP_WIDE, 16)
 	prompt = _label(22, Control.PRESET_CENTER, 50)
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -385,7 +415,7 @@ func toggle_wall(id: String) -> bool:
 		_set_wall(id, true)
 		rub_time = 8.0
 		_sound("pencil_draw")
-	_sound("wall_grind")
+	_sound("wall_grind", false, level.center(slots[id]) + Vector3(0, 1.5, 0))
 	plan.queue_redraw()
 	return true
 
@@ -433,11 +463,15 @@ func _sound(id: String, loop := false, at = null) -> Node:
 	else:
 		p.finished.connect(p.queue_free)
 	p.stream = stream
-	p.bus = "World"
 	p.volume_db = MIX.get(id, 0.0)
 	add_child(p)
-	if at != null:
+	if at == null:  # yours or in your head: only the tail of the room you are in
+		p.bus = room_id if room_id != "" else "World"
+	else:
 		p.position = at
+		p.set_meta("bus", _room_bus(at))
+		p.add_to_group("placed")
+		route(p)
 	p.play()
 	return p
 
@@ -457,16 +491,16 @@ func _run(action: Dictionary) -> void:
 	if action.has("say"): say(action.say)
 	if action.has("objective"): objective.text = action.objective
 	if action.has("sound"):
-		var at = null
-		if action.has("at"):
-			at = level.center(level.find(action.at)[0]) + Vector3(0, 1, 0)
-		_sound(action.sound, false, at)
-	if action.has("loop"): _sound(action.loop, true)
+		_sound(action.sound, false, _spot(action))
+	if action.has("loop"):
+		var p: Node = _sound(action.loop, true, _spot(action))
+		if p is AudioStreamPlayer3D:
+			p.unit_size = 6.0
 	if action.has("stop") and sounds.has(action.stop):
 		sounds[action.stop].queue_free()
 		sounds.erase(action.stop)
 	if action.has("pencil"): pencil = true
-	if action.has("punch"): cam.fov = 88  # eased back in _process
+	if action.has("punch"): punch = 16.0  # eased back in _camera
 	if action.has("wake_enemy"):
 		state = "hunted"
 		enemy_block.get_child(0).set_deferred("disabled", true)
@@ -474,10 +508,14 @@ func _run(action: Dictionary) -> void:
 	if action.has("open"):
 		exit_body.get_child(0).set_deferred("disabled", true)
 		create_tween().tween_property(exit_door, "rotation:y", deg_to_rad(95), 0.8)
-		_sound("door_clunk")
+		_sound("door_clunk", false, exit_body.position)
 	if action.has("win"):
 		state = "escaped"
 		objective.text = action.win
+
+# Where an event's sound comes from, or null for one with no place.
+func _spot(action: Dictionary) -> Variant:
+	return level.center(level.find(action.at)[0]) + Vector3(0, 1, 0) if action.has("at") else null
 
 # The usable thing the player is aiming at, or null.
 func target() -> Interactable:
@@ -522,6 +560,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
+	for p in get_tree().get_nodes_in_group("placed"):
+		if is_ancestor_of(p):
+			route(p)
 	if state in ["caught", "escaped"]:
 		if plan_open: set_plan(false)
 		if reading: close_note()
@@ -587,7 +628,9 @@ func _process(delta: float) -> void:
 	var room := level.room_at(level.cell_of(player.position))
 	if not room.is_empty() and room.id != room_id:
 		_enter_room(room)
-	cam.fov = lerpf(cam.fov, 72.0, minf(delta * 3.0, 1.0))
+	_camera(delta)
+	_duck(delta)
+	_breathe(delta)
 	_flicker(delta)
 	_fear(delta)
 	get_node("/root/PostFX").set_threat(threat())
@@ -596,6 +639,7 @@ func _process(delta: float) -> void:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
 		say_time = 3.2
 	var it := target()
+	hand.visible = hud.visible and not plan_open and not reading
 	prompt.text = "" if it == null else "[E] " + it.prompt
 	breath.value = player.stamina
 	breath.visible = player.stamina < 1.0
@@ -625,17 +669,6 @@ func _enter_room(room: Dictionary) -> void:
 	env.fog_density = look.fog_density
 	env.ambient_light_color = Color(look.ambient)
 	env.ambient_light_energy = look.ambient_energy
-	reverb.room_size = look.reverb
-	reverb.wet = look.reverb * 0.3
-	if room_loop:  # cross-fade, so doorways don't click
-		var old := room_loop
-		var out := old.create_tween()
-		out.tween_property(old, "volume_db", -50.0, 1.2)
-		out.tween_callback(old.queue_free)
-	room_loop = _sound(room.sound, true)
-	sounds.erase(room.sound)
-	room_loop.volume_db = -50.0
-	room_loop.create_tween().tween_property(room_loop, "volume_db", MIX.get(room.sound, 0.0), 1.2)
 
 # Coming back to a room, one shut door in or beside it now stands ajar.
 func _drift_door(room: Dictionary) -> void:
@@ -647,3 +680,27 @@ func _drift_door(room: Dictionary) -> void:
 		if area.has_point(c) and clear and not (door.open or door.locked or door.drifted):
 			door.drift()
 			return
+
+# Sprint widens the view, looking at something usable narrows it, and the head
+# is never quite still: more so on the move and when she is close.
+func _camera(delta: float) -> void:
+	var fx := get_node("/root/PostFX")
+	var live := not state in ["caught", "escaped"]
+	base_fov = move_toward(base_fov, 78.0 if live and player.running else 72.0, 20.0 * delta)
+	punch = lerpf(punch, 0.0, minf(delta * 3.0, 1.0))
+	focus = move_toward(focus, 1.0 if target() != null else 0.0, 4.0 * delta)
+	cam.fov = base_fov + punch - 2.0 * focus
+	fx.set_focus(focus)
+	var speed := player.velocity.length() / Player.SPRINT
+	var amount: float = 0.2 + speed + fx.level
+	sway_time += delta * (8.0 + 30.0 * speed)
+	cam.rotation.z = sway.get_noise_2d(sway_time, 0.0) * 0.015 * amount
+	cam.h_offset = sway.get_noise_2d(sway_time, 40.0) * 0.02 * amount
+	cam.v_offset = sway.get_noise_2d(sway_time, 80.0) * 0.015 * amount
+
+# Silent when fresh, loud and fast when the stamina bar is empty.
+func _breathe(delta: float) -> void:
+	var tired := 1.0 - player.stamina
+	var goal := lerpf(-26.0, 0.0, tired) if tired > 0.1 and state != "caught" else -60.0
+	breathing.volume_db = move_toward(breathing.volume_db, goal, 40.0 * delta)
+	breathing.pitch_scale = lerpf(0.9, 1.5, 1.0 if player.winded else tired)
