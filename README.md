@@ -1,1 +1,13 @@
-# night-desk
+# Night Desk
+
+A short first-person horror opening, made with Godot 4.4.
+
+Answer the phone, rub out the wall, get the stair key from records, and get back out.
+
+- WASD move, Shift run, mouse look
+- E use, F flashlight, R restart, Esc frees the mouse
+- Q opens the pencil plan. Click a line to draw or erase it. You can't move while reading it.
+
+Open `project.godot` in Godot and press F5. Test: `godot --headless --import`, then `godot --headless -s tests/run.gd`.
+
+Visuals are placeholder shapes. Sounds come from the earlier `stushevatsya` project.
