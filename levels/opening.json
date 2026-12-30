@@ -429,5 +429,40 @@
    ],
    "side": "s"
   }
+ ],
+ "wrongness": [
+  {
+   "at": 1,
+   "lamps": {
+    "corridor": "flicker"
+   },
+   "ajar": [
+    [
+     11,
+     4
+    ]
+   ],
+   "tape": 0.12,
+   "pitch": 0.96,
+   "note": "NIGHT DESK\n\nIf the line rings after midnight, do not answer it.\n\nThe plan is pencil. So are some of the walls.\n\n- M."
+  },
+  {
+   "at": 2,
+   "lamps": {
+    "reception": "dead",
+    "corridor": "flicker",
+    "records": "off",
+    "her_room": "dead"
+   },
+   "ajar": [
+    [
+     5,
+     6
+    ]
+   ],
+   "tape": 0.3,
+   "pitch": 0.86,
+   "note": "NIGHT DESK\n\nYou answered.\n\nShe can read the plan too.\n\n- M."
+  }
  ]
 }

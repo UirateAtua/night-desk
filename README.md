@@ -205,7 +205,7 @@ dark" without being told. No jump-scare reliance.
 
 ---
 
-#### M16 — Environmental Wrongness Escalation  `[ ]`
+#### M16 — Environmental Wrongness Escalation  `[x]`
 **Tasks:**
 - Each objective completed advances a global "wrongness" counter.
 - Wrongness affects: lights (on → off → flicker → dead), notes

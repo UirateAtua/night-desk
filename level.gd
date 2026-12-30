@@ -19,6 +19,7 @@ var events: Array
 var locks: Array  # doorways that stay shut until a flag is set
 var screens: Array
 var sharpeners: Array
+var wrongness: Array  # how the building changes as the story moves on
 var scene := ""
 
 static func read(path: String) -> Level:
@@ -32,6 +33,7 @@ static func read(path: String) -> Level:
 	level.locks = data.get("locked", [])
 	level.screens = data.get("screens", [])
 	level.sharpeners = data.get("sharpeners", [])
+	level.wrongness = data.get("wrongness", [])
 	level.scene = data.get("scene", "")
 	level.presets = JSON.parse_string(FileAccess.get_file_as_string("res://levels/presets.json"))
 	return level

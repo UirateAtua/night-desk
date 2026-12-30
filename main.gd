@@ -14,6 +14,11 @@ var exit_body: Node3D
 var doors := {}  # cell -> Door
 var door_wait := 0.0
 var reading := false
+var wrong := 0         # story steps taken; the building keeps count
+var wrong_tape := 0.0  # the least the tape is chewed from now on
+var wrong_pitch := 1.0
+var note_now := ""     # what the note says now, if it has changed
+var tones: Array = []  # the bed and room hums, which sag as things get worse
 var heard_step := 0.0  # seconds the room tone stays ducked after her step
 var hand := Hand.new()
 var breathing: AudioStreamPlayer
@@ -100,6 +105,7 @@ func _ready() -> void:
 	bed.volume_db = BED
 	bed.bus = "Hum"
 	sounds.erase("ambient_drone")  # the bed is never stopped by an event
+	tones.append(bed)
 	_room_tones()
 	breathing = _fear_loop("breath")
 	heart = _fear_loop("heartbeat")
@@ -214,7 +220,7 @@ func toggle_door(c: Vector2i) -> void:
 func read_note(text: String) -> void:
 	reading = true
 	player.frozen = true
-	note.text = text + "\n\n[E] Close"
+	note.text = (note_now if note_now != "" else text) + "\n\n[E] Close"
 	note_panel.visible = true
 
 func close_note() -> void:
@@ -289,6 +295,7 @@ func _room_tones() -> void:
 		p.unit_size = 3.0
 		p.max_distance = 16.0
 		p.set_meta("bus", "Hum")
+		tones.append(p)
 
 # The room tone drops away under her steps and the phone, so those read.
 func _duck(delta: float) -> void:
@@ -517,10 +524,13 @@ func fire(on: String) -> void:
 
 func _run(action: Dictionary) -> void:
 	if action.has("set"):
+		var new := not flags.has(action.set)
 		flags[action.set] = true
 		stall = 0.0
 		for c in doors:
 			doors[c].locked = level.locked(c, flags)
+		if new:
+			_worsen()
 	if action.has("say"): say(action.say)
 	if action.has("objective"): objective.text = action.objective
 	if action.has("sound"):
@@ -545,6 +555,28 @@ func _run(action: Dictionary) -> void:
 	if action.has("win"):
 		state = "escaped"
 		objective.text = action.win
+
+# Each step of the story leaves the building a little more wrong. What changes
+# at each step is written in the level file.
+func _worsen() -> void:
+	wrong += 1
+	for stage in level.wrongness:
+		if int(stage.at) != wrong:
+			continue
+		var lamps: Dictionary = stage.get("lamps", {})
+		for lamp in get_tree().get_nodes_in_group("lamp"):
+			if is_ancestor_of(lamp) and lamps.has(lamp.get_meta("room", "")):
+				lamp.set_meta("wrong", lamps[lamp.get_meta("room")])
+		for c in stage.get("ajar", []):
+			var door: Door = doors[Vector2i(c[0], c[1])]
+			if not door.open:
+				door.drift()
+		note_now = stage.get("note", note_now)
+		wrong_tape = stage.get("tape", wrong_tape)
+		wrong_pitch = stage.get("pitch", wrong_pitch)
+
+func lamp_out(lamp: Node) -> bool:
+	return lamp.get_meta("dead", false) or lamp.get_meta("wrong", "on") in ["off", "dead"]
 
 # Where an event's sound comes from, or null for one with no place.
 func _spot(action: Dictionary) -> Variant:
@@ -675,7 +707,10 @@ func _process(delta: float) -> void:
 	_flicker(delta)
 	_fear(delta)
 	_nerve(delta)
-	get_node("/root/PostFX").set_threat(maxf(threat(), dread * 0.7))
+	get_node("/root/PostFX").set_threat(maxf(maxf(threat(), dread * 0.7), wrong_tape))
+	for tone in tones:
+		if is_instance_valid(tone):
+			tone.pitch_scale = move_toward(tone.pitch_scale, wrong_pitch, 0.05 * delta)
 	say_time -= delta
 	if say_time <= 0:
 		subtitle.text = say_queue.pop_front() if not say_queue.is_empty() else ""
@@ -690,19 +725,23 @@ func _process(delta: float) -> void:
 # Lamps stutter in short bursts, far more often when she is near one.
 func _flicker(delta: float) -> void:
 	for lamp in get_tree().get_nodes_in_group("lamp"):
-		var chance: float = lamp.get_meta("flicker")
+		var how: String = lamp.get_meta("wrong", "on")
 		var near: bool = state == "hunted" and lamp.global_position.distance_to(enemy.position) < 5.0
+		var rate: float = lamp.get_meta("flicker") * 8.0 + (1.5 if near else 0.0)
+		if how == "flicker": rate = 3.0
+		elif how == "off": rate = 0.15  # now and then it tries to come back
 		var left: float = lamp.get_meta("burst", 0.0) - delta
-		if left <= 0.0 and randf() < (chance * 8.0 + (1.5 if near else 0.0)) * delta:
+		if left <= 0.0 and randf() < rate * delta:
 			left = randf_range(0.15, 0.5)
 		lamp.set_meta("burst", left)
-		if lamp.get_meta("dead", false):
-			lamp.light_energy = 0.0
-			continue
 		var dim := 1.0
-		if left > 0.0:  # steps of a tenth of a second, never fully dark
+		if left > 0.0:  # steps of a tenth of a second
 			dim = 0.3 if int(left * 10.0) % 2 == 0 else 0.75
+		if lamp.get_meta("dead", false) or how == "dead" or (how == "off" and left <= 0.0):
+			dim = 0.0
 		lamp.light_energy = lamp.get_meta("base") * dim
+		if lamp.has_meta("glow"):
+			lamp.get_node(lamp.get_meta("glow")).visible = dim > 0.0
 
 func _enter_room(room: Dictionary) -> void:
 	var previous := room_id
@@ -809,7 +848,7 @@ func _lurk(delta: float, here: Vector3) -> void:
 # A live lamp close by with nothing between you and it.
 func in_lamplight() -> bool:
 	for lamp in get_tree().get_nodes_in_group("lamp"):
-		if not is_ancestor_of(lamp) or lamp.get_meta("dead", false):
+		if not is_ancestor_of(lamp) or lamp_out(lamp):
 			continue
 		var off: Vector3 = lamp.global_position - player.position
 		if Vector2(off.x, off.z).length() < 3.0 and not behind_wall(lamp.global_position):

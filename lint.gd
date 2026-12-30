@@ -48,6 +48,7 @@ static func errors(level: Level) -> Array[String]:
 		var toward: Vector2i = {"n": Vector2i.UP, "s": Vector2i.DOWN, "w": Vector2i.LEFT, "e": Vector2i.RIGHT}[fixture.side]
 		if level.at(c) == "#" or level.at(c + toward) != "#":
 			out.append("screens and sharpeners hang on a wall: %s" % c)
+	out.append_array(wrongness_errors(level))
 	out.append_array(texture_errors())
 	for y in level.grid.size():
 		for x in level.grid[y].length():
@@ -73,6 +74,21 @@ static func event_errors(level: Level) -> Array[String]:
 			for key in ["sound", "loop"]:
 				if action.has(key) and not ResourceLoader.exists("res://audio/%s.wav" % action[key]):
 					out.append("missing sound: " + str(action[key]))
+	return out
+
+static func wrongness_errors(level: Level) -> Array[String]:
+	var out: Array[String] = []
+	var rooms := level.rooms.map(func(r): return r.id)
+	for stage in level.wrongness:
+		for key in stage:
+			if not key in ["at", "lamps", "ajar", "note", "tape", "pitch"]:
+				out.append("unknown wrongness key: " + key)
+		for id in stage.get("lamps", {}):
+			if not rooms.has(id) or not stage.lamps[id] in ["on", "off", "flicker", "dead"]:
+				out.append("bad wrongness lamp: " + id)
+		for c in stage.get("ajar", []):
+			if level.at(Vector2i(c[0], c[1])) != "D":
+				out.append("only a door can stand ajar: %s" % [c])
 	return out
 
 # Textures must be small and use only the palette.

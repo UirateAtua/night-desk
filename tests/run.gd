@@ -338,6 +338,39 @@ func nerve() -> void:
 	g.queue_free()
 	await process_frame
 
+# Each objective leaves the building visibly and audibly different.
+func wrong_building() -> void:
+	var g: Node = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	var records := Vector2i(11, 4)
+	var service := Vector2i(5, 6)
+	var lamps := func(id: String) -> Array:
+		return get_nodes_in_group("lamp").filter(
+			func(l): return g.is_ancestor_of(l) and l.get_meta("room", "") == id)
+	check(g.wrong == 0 and g.wrong_tape == 0.0, "nothing is wrong at the start")
+	g.use("phone")
+	check(g.wrong == 1 and lamps.call("corridor")[0].get_meta("wrong") == "flicker", "answering sets the corridor stuttering")
+	check(g.doors[records].drifted and not g.doors[records].open, "the records door creeps ajar")
+	g.use("phone")
+	check(g.wrong == 1, "the same step is not counted twice")
+	g.read_note("old")
+	check(g.note.text.contains("do not answer"), "the note has changed its mind")
+	g.close_note()
+	g.use("key")
+	for i in 120: await physics_frame
+	var ceiling: OmniLight3D = lamps.call("reception")[0]
+	check(g.wrong == 2 and ceiling.light_energy == 0.0 and g.lamp_out(ceiling), "the key kills the reception light")
+	check(not ceiling.get_node(ceiling.get_meta("glow")).visible, "and its bulb stops glowing")
+	check(g.doors[service].drifted, "the service door waits ajar")
+	check(g.wrong_pitch < 0.9 and g.tones[0].pitch_scale < 0.97, "the hum sags")
+	g.read_note("old")
+	check(g.note.text.contains("You answered"), "the note changes again")
+	g.level.wrongness = [{"at": 1, "ajar": [[2, 2]], "lamps": {"attic": "dead"}}]
+	check(Lint.wrongness_errors(g.level).size() == 2, "lint rejects a bad wrongness stage")
+	g.queue_free()
+	await process_frame
+
 func _initialize() -> void:
 	var level := Level.read("res://levels/opening.json")
 	check(Lint.errors(level).is_empty(), "opening passes the lint %s" % [Lint.errors(level)])
@@ -374,6 +407,7 @@ func _initialize() -> void:
 	await sound_and_feel()
 	await loop_and_lead()
 	await nerve()
+	await wrong_building()
 
 	for use_wall in [false, true]:
 		var g: Node = load("res://main.tscn").instantiate()

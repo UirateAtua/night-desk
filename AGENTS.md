@@ -12,4 +12,5 @@
 - `events` in the level file drive the story. The lint follows them to a `win`.
 - `screens` and `sharpeners` hang on a wall; screens block sight, not walking.
 - Pencil walls fill one cell, so passages with one are one cell wide.
+- `wrongness` lists what changes at each story step (a new `set` flag): lamps per room (`on`, `off`, `flicker`, `dead`), doors left `ajar`, the note's text, least tape damage and hum pitch.
 - After any change run the tests, then `tools/photo.gd` and look at the pictures.
