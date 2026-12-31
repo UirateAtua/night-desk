@@ -47,6 +47,8 @@ func _initialize() -> void:
 	var p: Player = c.player
 	c.survival.warmth = 0.1
 	await ticks(3)
+	await process_frame
+	await process_frame
 	check(p.speed_scale < 0.7, "cold slows you")
 	check(root.get_node("PostFX").material.get_shader_parameter("frost") > 0.5, "and frosts the view")
 	c.survival.warmth = 0.0
@@ -145,6 +147,7 @@ func _initialize() -> void:
 	c.free()
 	await areas()
 	await dark()
+	await trek()
 	quit(1 if fails else 0)
 
 func route() -> Node:
@@ -189,6 +192,37 @@ func areas() -> void:
 	c.recorder()
 	check(c.say_text.contains("No sign of anyone"), "the camp recorder has your words")
 	c.free()
+
+# S8, and every model in assets/ having a place in the game.
+func trek() -> void:
+	var c: Node = load("res://rescue/trek.tscn").instantiate()
+	root.add_child(c)
+	current_scene = c
+	await ticks(5)
+	var used := {}
+	for node in get_nodes_in_group("prop"):
+		used[node.get_child(0).scene_file_path.get_file().get_basename()] = true
+	var walk: Vector3 = c.MOUTH
+	check(c.heading() == 40, "you set off on the bearing to the cave")
+	c.survival.heater = true
+	var at := Vector3.ZERO
+	for i in 3600:
+		if not is_instance_valid(c) or c.entering or c.state != "play": break
+		at = c.player.position
+		var to: Vector3 = walk - at
+		c.player.rotation.y = atan2(-to.x, -to.z)
+		c.player.velocity = to.normalized() * 3.0
+		c.player.move_and_slide()
+		await physics_frame
+	check(at.distance_to(walk) < 4.0, "the walk ends at the cave mouth %s" % at)
+	await ticks(20)
+	check(current_scene != null and current_scene.name == "Route", "and leads into the cave")
+	for node in get_nodes_in_group("prop"):
+		used[node.get_child(0).scene_file_path.get_file().get_basename()] = true
+	var missing := Array(DirAccess.get_files_at("res://models/rescue")).filter(
+		func(f): return f.ends_with(".glb") and not used.has(f.get_basename()))
+	check(missing.is_empty(), "every model is in the game %s" % [missing])
+	current_scene.free()
 
 # S7
 func dark() -> void:

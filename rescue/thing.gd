@@ -18,13 +18,17 @@ var quiet := 0.0
 var wait := 0.0
 var shape := Node3D.new()
 
+var anim: AnimationPlayer
+
 func _ready() -> void:
-	# A tall dark something. No face, no outline that settles.
-	for part in [[Vector3(0, 1.1, 0), Vector3(0.45, 1.5, 0.3)], [Vector3(0.1, 2.1, 0), Vector3(0.22, 0.55, 0.22)],
-			[Vector3(-0.38, 0.85, 0), Vector3(0.1, 1.7, 0.1)], [Vector3(0.42, 1.0, 0), Vector3(0.1, 1.5, 0.1)],
-			[Vector3(-0.14, 0.2, 0), Vector3(0.14, 0.6, 0.14)], [Vector3(0.18, 0.2, 0), Vector3(0.12, 0.6, 0.12)]]:
-		LevelBuilder.box(shape, part[0], part[1], "#050608", false)
+	# Kept nearly black: a shape in the dark, not something to study.
 	add_child(shape)
+	var body := Prop.place(shape, "creature", Vector3.ZERO, 3.0, 0.0, true)
+	Prop.tint(body, 0.22)
+	anim = body.find_children("*", "AnimationPlayer", true, false)[0]
+	for id in ["939_Running", "939_Idle"]:
+		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
+	anim.play("939_Idle")
 	visible = false
 
 func begin(from: Vector3, heard_at: Vector3) -> void:
@@ -53,6 +57,7 @@ func step(delta: float, level: Level, player_at: Vector3, flares: Array) -> bool
 		visible = false
 		return false
 	if wait > 0.0:
+		anim.play("939_Idle")
 		return false
 	var goal := Vector3(target.x, 0, target.z)
 	var route := level.path(level.cell_of(position), level.cell_of(goal), [])
@@ -62,7 +67,12 @@ func step(delta: float, level: Level, player_at: Vector3, flares: Array) -> bool
 	for flare in flares:
 		var at := Vector3(flare.global_position.x, 0, flare.global_position.z)
 		if next.distance_to(at) < WARD and next.distance_to(at) < position.distance_to(at):
+			anim.play("939_Idle")
 			return false  # it waits at the edge of the light
+	var toward := next - position
+	if toward.length() > 0.001:
+		rotation.y = atan2(toward.x, toward.z)
+		anim.play("939_Running")
 	position = next
 	# Never quite still to the eye.
 	shape.position.x = randf_range(-0.04, 0.04)

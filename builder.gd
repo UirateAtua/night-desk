@@ -23,6 +23,37 @@ static func material(look) -> ShaderMaterial:
 	materials[look] = m
 	return m
 
+# A flat colour that takes the light, unlike "#..." which glows by itself.
+static func matte(hex: String) -> ShaderMaterial:
+	var key := "~" + hex
+	if not materials.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = PSX
+		m.set_shader_parameter("albedo", Color(hex))
+		materials[key] = m
+	return materials[key]
+
+# S10: cave walls bulge and break up. Offsets depend only on where a point is in
+# the world, so neighbouring faces still meet, and fade out at floor and roof.
+static func rough(mesh: MeshInstance3D, bottom: float, top: float) -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 3
+	noise.frequency = 0.55
+	var arrays := (mesh.mesh as PlaneMesh).get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		var at := mesh.transform * points[i]
+		var fade := clampf((at.y - bottom) / 0.6, 0.0, 1.0) * clampf((top - at.y) / 0.6, 0.0, 1.0)
+		var push := Vector3(noise.get_noise_3dv(at), 0, noise.get_noise_3dv(at + Vector3(31, 7, 13))) * 0.55 * fade
+		points[i] += mesh.basis.inverse() * push
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var shaped := ArrayMesh.new()
+	shaped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var tool := SurfaceTool.new()
+	tool.create_from(shaped, 0)
+	tool.generate_normals()
+	mesh.mesh = tool.commit()
+
 static func box(root: Node3D, pos: Vector3, size: Vector3, look, solid := true) -> Node3D:
 	var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
 	body.position = pos
@@ -56,6 +87,8 @@ static func _face(root: Node3D, mid: Vector3, d: Vector2i, look: String, tall :=
 	mesh.material_override = material(look)
 	mesh.position = mid + Vector3(d.x, 0, d.y) * (Level.CELL / 2) + Vector3(0, base + tall / 2, 0)
 	mesh.rotation.y = atan2(-d.x, -d.y)
+	if look == "rock" or look == "ice":
+		rough(mesh, base, base + tall)
 	root.add_child(mesh)
 
 static func model(root: Node3D, id: String, pos: Vector3, turn := 0.0, scale := 1.0) -> Node3D:

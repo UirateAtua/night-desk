@@ -30,6 +30,12 @@ var found := false
 var state := "play"   # play, dead, out
 var say_text := ""
 var say_left := 0.0
+var aim := "Find the survivors. Follow the signal."  # what you are doing, and doubting
+var goal_label := Label.new()
+var ambience: Ambience
+var watcher: Node3D
+var hunt: AudioStreamPlayer
+var steps := 0
 var shake := FastNoiseLite.new()
 var clock := 0.0
 var breathing: AudioStreamPlayer
@@ -55,20 +61,32 @@ func _ready() -> void:
 	player.position = level.center(level.find("P")[0]) + Vector3(0, 0.05, 0)
 	player.rotation.y = -PI / 2  # down the tunnel
 	add_child(player)
-	player.stepped.connect(play.bind("footstep_tile", null, -10.0))
+	player.stepped.connect(_step)
 	add_child(rope)
 	for c in data.lure:
 		rope.lure.append(level.center(Vector2i(c[0], c[1])))
 	_build_things()
 	_build_dressing()
+	if data.has("watcher"):
+		watcher = Prop.place(self, "dweller", _cell(data.watcher), 2.1)
+		Prop.tint(watcher, 0.5)
 	add_child(thing)
 	add_child(radio)
 	radio.heard.connect(mimic.heard)
 	_build_ui()
-	breathing = play("breath", null, -60.0, 1.0, true)
+	breathing = play("mask_breath", null, -24.0, 1.0, true)
+	if data.has("dressing"):
+		ambience = Ambience.new()
+		ambience.cave = self
+		add_child(ambience)
+		hunt = play("asset_hunt", null, -60.0, 1.0, true)
 	LevelBuilder.retro(self)
 	say("Base: a distress call, somewhere below. Find them. (Radio: scroll or Z / X)", 8.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _step() -> void:
+	steps += 1
+	play("asset_step%d" % (steps % 2 + 1), null, -10.0)
 
 func _exit_tree() -> void:
 	get_node("/root/PostFX").set_frost(0.0)
@@ -100,10 +118,14 @@ func _build_things() -> void:
 		Interactable.make(self, at + Vector3(0, 0.9, 0), Vector3(0.6, 0.8, 0.6), "Clip the rope here",
 			clip.bind(a.id, at), func(): return not rope.clipped(a.id))
 	for p in data.pickups:
-		var look := "#47614e" if p.kind == "battery" else "#c0101c"
-		var node := LevelBuilder.box(self, _cell(p.cell) + Vector3(0, 0.12, 0), Vector3(0.22, 0.24, 0.16), look, false)
-		var it := Interactable.make(self, node.position + Vector3(0, 0.2, 0), Vector3(0.7, 0.6, 0.7),
-			"Take the " + ("spare battery" if p.kind == "battery" else "flare"), Callable())
+		var at := _cell(p.cell)
+		var node: Node3D
+		match p.kind:
+			"battery": node = Prop.place(self, "headlamp", at, 0.35, 0.8, true)
+			"medkit": node = Prop.place(self, "medkit", at, 0.4, 0.2, true)
+			_: node = LevelBuilder.box(self, at + Vector3(0, 0.12, 0), Vector3(0.05, 0.05, 0.3), "#c0101c", false)
+		var label: String = {"battery": "Take the cells from the headlamp", "medkit": "Use the medical kit", "flare": "Take the flare"}[p.kind]
+		var it := Interactable.make(self, at + Vector3(0, 0.3, 0), Vector3(0.7, 0.6, 0.7), label, Callable())
 		it.action = take.bind(p.kind, node, it)
 	for c in data.ice:
 		var node := LevelBuilder.box(self, _cell(c) + Vector3(0, 1.5, 0), Vector3(Level.CELL, 3, Level.CELL * 0.9), "ice")
@@ -117,6 +139,9 @@ func _build_dressing() -> void:
 	for d in data.get("dressing", []):
 		var cell := Vector2i(d.cell[0], d.cell[1])
 		var at := level.center(cell) + Vector3(d.at[0], 0, d.at[1])
+		if d.kind == "model":
+			_model(d, at + Vector3(0, d.up, 0))
+			continue
 		var node := Dressing.make(self, d.kind, at, level.height(cell, LevelBuilder.H))
 		match d.kind:
 			"pack":
@@ -126,6 +151,27 @@ func _build_dressing() -> void:
 			"scrawl":
 				Interactable.make(self, at + Vector3(0, 1.3, 0), Vector3(0.6, 0.5, 0.2), "Read", func():
 					say("Scrawled: IT LISTENS. DON'T RUN. TURN THE RADIO AWAY. A FLARE HOLDS IT OFF.", 9.0))
+
+func _model(d: Dictionary, at: Vector3) -> void:
+	var node := Prop.place(self, d.model, at, d.size, d.yaw, d.long)
+	match d.model:
+		"maze": Prop.paint(node, LevelBuilder.material("rock"))
+		"puddle": Prop.paint(node, LevelBuilder.matte("24405c"))
+		"handprint": Prop.tint(node, 0.8, true)
+		"body":  # frozen where he sat down
+			node.rotation.x = -PI / 2 + 0.15
+
+# Someone stands across the hollow. Go nearer and there is no one.
+func _watch() -> void:
+	if watcher == null:
+		return
+	if player.position.distance_to(watcher.position) < 9.0:
+		watcher.queue_free()
+		watcher = null
+		play("scrape", null, -16.0, 0.7)
+	else:
+		var to := player.position - watcher.position
+		watcher.rotation.y = atan2(to.x, to.z)
 
 # The camp: someone else's recorder, with your words on it.
 func recorder() -> void:
@@ -146,7 +192,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	var spots := [[hud, Control.PRESET_TOP_WIDE, 12, 20], [warning, Control.PRESET_TOP_WIDE, 44, 22],
 		[prompt, Control.PRESET_CENTER_LEFT, 50, 22], [subtitle, Control.PRESET_BOTTOM_WIDE, -90, 24],
-		[ending, Control.PRESET_HCENTER_WIDE, -40, 34]]
+		[ending, Control.PRESET_HCENTER_WIDE, -40, 34], [goal_label, Control.PRESET_TOP_WIDE, 76, 18]]
 	for spot in spots:
 		var l: Label = spot[0]
 		l.set_anchors_and_offsets_preset(spot[1])
@@ -165,7 +211,7 @@ func _build_ui() -> void:
 # Sounds with a place go through the cave's reverb, muffled behind rock.
 func play(id: String, at = null, db := 0.0, pitch := 1.0, loop := false) -> Node:
 	var p: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
-	var folder := "audio/rescue" if radio.lines.has(id) else "audio"
+	var folder := "audio/rescue" if ResourceLoader.exists("res://audio/rescue/%s.wav" % id) else "audio"
 	var stream: AudioStreamWAV = load("res://%s/%s.wav" % [folder, id]).duplicate()
 	if loop:
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -179,7 +225,7 @@ func play(id: String, at = null, db := 0.0, pitch := 1.0, loop := false) -> Node
 	if at != null:
 		p.position = at
 		var query := PhysicsRayQueryParameters3D.create(player.cam.global_position, at, 1, [player.get_rid()])
-		var room: String = level.room_at(level.cell_of(at)).get("id", "World")
+		var room: String = level.room_at(level.cell_of(at)).get("id", "World") if level else "World"
 		p.bus = room if get_world_3d().direct_space_state.intersect_ray(query).is_empty() else room + "_muffled"
 	p.play()
 	return p
@@ -190,17 +236,20 @@ func say(text: String, seconds := 4.0) -> void:
 
 func clip(id: String, at: Vector3) -> void:
 	rope.clip(id, at)
-	play("door_clunk", null, -14.0, 1.6)
+	play("clip", null, -8.0)
 	say("Rope clipped.")
 
 func take(kind: String, node: Node3D, it: Interactable) -> void:
 	if kind == "battery":
 		survival.battery = minf(1.0, survival.battery + 0.6)
-		say("A spare battery. Someone left it.")
+		say("Good cells, from a lamp someone stopped needing.")
+	elif kind == "medkit":
+		survival.warmth = 1.0
+		say("Heat packs. The box was already open.")
 	else:
 		flares += 1
 		say("A road flare.")
-	play("radio_click", null, -8.0)
+	play("click", null, -8.0)
 	node.queue_free()
 	it.queue_free()
 
@@ -214,7 +263,7 @@ func flare_key() -> void:
 		held = Flare.new()
 		add_child(held)
 		_carry()
-		play("static", null, -8.0, 1.8)
+		play("strike", null, -4.0)
 	else:
 		say("No flares left.")
 
@@ -255,6 +304,10 @@ func _physics_process(delta: float) -> void:
 	_radio(delta)
 	_junction(delta)
 	_signs(delta)
+	_watch()
+	if ambience:
+		ambience.step(delta)
+		hunt.volume_db = move_toward(hunt.volume_db, -12.0 if thing.state == "hunting" else -60.0, 25.0 * delta)
 	_listen()
 	if thing.step(delta, level, player.position, _burning()):
 		_end("dead", "SOMETHING HAS YOU\nIt goes where it last heard you. A flare holds it off.\nR to try again")
@@ -277,7 +330,7 @@ func _melt(delta: float) -> void:
 				break
 		plug.node.scale.y = 1.0 - 0.3 * clampf(plug.heat / MELT, 0.0, 1.0)
 		if plug.heat >= MELT:
-			play("water_drip", plug.node.position, 6.0, 0.6)
+			play("drip", plug.node.position, 6.0, 0.6)
 			say("The ice gives way. There is something behind it.")
 			plug.node.queue_free()
 			ice.erase(plug)
@@ -294,7 +347,7 @@ func _radio(delta: float) -> void:
 	if absi(radio.freq - Radio.CALL) > 8:
 		breath_wait -= delta
 		if breath_wait <= 0.0:
-			play("breath", player.position + player.basis.z * 1.2 + Vector3(0, 1.5, 0), -4.0, 0.7)
+			play("mask_breath", player.position + player.basis.z * 1.2 + Vector3(0, 1.5, 0), -4.0, 0.7)
 			breath_wait = 17.0
 
 # The signature moment: tie off at the junction and go on. Your own check-in
@@ -309,18 +362,21 @@ func _junction(delta: float) -> void:
 		rope.change(mini(3, int(away / 6.0)))
 		if far > 10.0 and away > 20.0 and not called_back:
 			called_back = true
+			aim = "Who is using your voice?"
 			var id: String = radio.checkins.back() if not radio.checkins.is_empty() else "check_2"
 			play(id, player.position + player.basis.z * 4.0 + Vector3(0, 1.5, 0), 6.0)
 			say("Behind you: \"%s\"" % radio.lines[id].text)
 			rope.change(4)
 	elif far < 4.0 and rope.stage == 4 and not answered:
 		answered = true
+		aim = "The rope leads deeper. Did you tie it there?"
 		play("onward", null, 0.0)
 		say("RADIO, in your voice: \"%s\"" % radio.lines.onward.text, 7.0)
 
 func _goal() -> void:
 	if not found and player.position.distance_to(_cell(data.caller)) < 1.8:
 		found = true
+		aim = "No one sent that call. Get out."
 		say("Nobody is here. A torn jacket. A radio, still warm. Get back out.", 8.0)
 		if data.has("dressing"):  # the test cave has nothing living in it
 			wake()
@@ -342,7 +398,7 @@ func wake() -> void:
 	if from == here:
 		return
 	thing.begin(level.center(from), player.position)
-	play("wall_grind", level.center(from) + Vector3(0, 2, 0), 8.0, 0.5)
+	play("rumble", level.center(from) + Vector3(0, 2, 0), 8.0)
 	say("Something heavy moves in the dark.", 6.0)
 
 # What you give it to hear.
@@ -366,7 +422,7 @@ func _signs(delta: float) -> void:
 		if scrape_wait <= 0.0:
 			scrape_wait = rng.randf_range(18.0, 35.0)
 			var back := player.position + player.basis.z * 6.0 + Vector3(rng.randf_range(-3, 3), 1.0, 0)
-			play("pencil_erase" if rng.randf() < 0.6 else "knock", back, 2.0, 0.45)
+			play("scrape" if rng.randf() < 0.6 else "thud", back, 2.0, 0.8)
 	for g in gear:
 		var far: bool = player.position.distance_to(g.home) > 12.0
 		if not g.moved and g.get("seen", false) and far:
@@ -381,6 +437,10 @@ func _area() -> void:
 	if room.is_empty() or room.id == room_id:
 		return
 	room_id = room.id
+	if ambience:
+		ambience.area = room_id
+	if room_id == "camp" and not found:
+		aim = "A team was here before you. Where are they?"
 	var look: Dictionary = level.presets[room.preset]
 	var fade := create_tween().set_parallel()
 	fade.tween_property(env, "fog_light_color", Color(look.fog), 1.5)
@@ -392,6 +452,8 @@ func _area() -> void:
 func _end(how: String, text: String) -> void:
 	state = how
 	ending.text = text
+	if hunt:
+		hunt.stop()
 	radio.voice.stop()
 	radio.static_loop.stop()
 	breathing.stop()
@@ -420,6 +482,7 @@ func _process(delta: float) -> void:
 		ceili(survival.battery * 100), ["OFF", "LOW", "HIGH"][survival.lamp], "ON" if survival.heater else "OFF",
 		ceili(survival.warmth * 100), flares, radio.freq / 10.0, radio.bars()]
 	warning.text = survival.warning() if playing else ""
+	goal_label.text = aim if playing else ""
 	hand.visible = playing
 
 func _unhandled_input(event: InputEvent) -> void:

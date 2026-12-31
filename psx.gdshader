@@ -5,6 +5,7 @@ render_mode cull_disabled, vertex_lighting, specular_disabled;  // lit per verte
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 albedo : source_color = vec4(1.0);
+uniform bool cutout = false;  // drop see-through texels
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float world_scale = 0.0;  // above 0: tile by world position instead of UVs
 uniform float snap_lines : hint_range(60.0, 720.0) = 200.0;  // lower jitters more
@@ -34,7 +35,9 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = mix(flat_uv, warped_uv.xy / warped_uv.z, affine);
-	ALBEDO = texture(albedo_tex, uv).rgb * albedo.rgb;
+	vec4 texel = texture(albedo_tex, uv);
+	if (cutout && texel.a < 0.5) discard;
+	ALBEDO = texel.rgb * albedo.rgb;
 	EMISSION = glow;
 	ROUGHNESS = 0.95;
 }

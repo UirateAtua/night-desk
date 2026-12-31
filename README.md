@@ -109,8 +109,9 @@ least new technology.
 - The new game has its own scene and level in `rescue/`.
 - Ice, snow and flare colours, cave and blizzard presets.
 
-**S1 to S7** are built (menu: *The Rescue*, which plays the six areas in
-`rescue/route.json`, written by `tools/make_route.py`). S1 and S3 to S7
+**S1 to S10** are built (menu: *The Rescue*, which plays the snowfield, then
+the six areas in
+`rescue/route.json`, written by `tools/make_route.py`). S1 and S3 to S10
 stay `[~]` until someone has played them: their "done when" lines are about what
 a player notices. The voices are synthesised placeholders
 (`tools/make_voices.py`).
@@ -182,13 +183,13 @@ and by stage 5 suspects the radio is sending what they do.
 **Done when:** one full chase can be survived or lost, and testers still cannot
 say what it is.
 
-#### S8: The trek  `[ ]`
+#### S8: The trek  `[~]`
 - Outdoor snowfield: blowing snow, wind push, very short sight.
 - Compass, footprints that fill in, first calls, cave mouth.
 
 **Done when:** a player reaches the cave using only compass, radio and tracks.
 
-#### S9: Sound  `[ ]`
+#### S9: Sound  `[~]`
 - Outside: heavy wind, snow on gear, interference, mask breathing.
 - Cave: near silence, drips like tapping, scraping, creaking gear, an
   unnaturally clear radio.
@@ -198,7 +199,7 @@ say what it is.
 
 **Done when:** testers can tell the areas apart with their eyes shut.
 
-#### S10: Art  `[ ]`
+#### S10: Art  `[~]`
 - Low-poly PSX props and textures for snow and cave; less boxy rock.
 
 **Done when:** no office asset is left in the new game.

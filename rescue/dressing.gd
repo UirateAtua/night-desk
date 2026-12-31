@@ -42,6 +42,8 @@ static func make(root: Node3D, kind: String, at: Vector3, height: float) -> Node
 			for i in 4:
 				var w := 0.5 - i * 0.11
 				LevelBuilder.box(n, Vector3(0, 0.2 + i * 0.4, 0), Vector3(w, 0.4, w), "rock")
+		"medkit":
+			Prop.place(n, "medkit", Vector3.ZERO, 0.35, 0.4, true)
 		"column":  # floor to roof, at a cell corner so the middle stays walkable
 			LevelBuilder.box(n, Vector3(-0.75, height / 2, -0.75), Vector3(0.5, height, 0.5), "rock")
 	return n

@@ -66,5 +66,33 @@ level = {
          [(11, 6), (13, 6), (16, 7), (12, 10), (15, 11), (16, 5), (33, 2), (39, 3), (34, 7), (32, 9), (38, 10), (36, 11), (40, 8)]]
      + [thing("column", x, y) for x, y in [(13, 8), (15, 7), (35, 5), (35, 8), (38, 8)]],
 }
+# Models from assets/: (name, cell, offset, size in metres, yaw, height above floor, by longest side)
+def model(name, x, y, dx=0.0, dz=0.0, size=1.0, yaw=0.0, up=0.0, long=True):
+    return {"kind": "model", "model": name, "cell": [x, y], "at": [dx, dz], "size": size, "yaw": yaw, "up": up, "long": long}
+
+heights = {r["id"]: r["height"] for r in level["rooms"]}
+def hanging(name, x, y, room_id, size, yaw=0.0):  # from the roof
+    return model(name, x, y, 0.2, 0.1, size, yaw, heights[room_id] - size, False)
+
+level["dressing"] += [
+    model("headlamp", 2, 3, 0.3, 0.2, 0.3, 1.0), model("handprint", 9, 6, 0.0, 0.0, 0.35, 1.57, 1.2),
+    model("puddle", 7, 4, 0.0, 0.0, 1.4), model("puddle", 9, 8, 0.0, 0.0, 1.2, 2.0), model("puddle", 24, 8, 0.0, 0.2, 1.6),
+    hanging("icicle", 3, 1, "entrance", 0.9), hanging("icicle", 7, 5, "descent", 0.5),
+    hanging("icicle_b", 12, 6, "hollow", 2.6), hanging("icicle_c", 15, 10, "hollow", 2.2, 1.3),
+    hanging("icicle", 14, 8, "hollow", 3.0), hanging("icicle_b", 25, 6, "deep", 0.7),
+    hanging("icicle_c", 34, 4, "source", 4.5), hanging("icicle_b", 38, 9, "source", 5.0, 2.1),
+    hanging("icicle", 37, 6, "source", 6.0),
+    model("rope_coil", 3, 2, 0.0, -0.6, 0.6), model("rope_coil", 11, 8, -0.5, 0.4, 0.7), model("rope_coil", 25, 8, 0.6, -0.4, 0.6),
+    model("cave_piece", 17, 12, 0.3, 0.4, 3.0, 0.7), model("cave_piece", 10, 12, -0.4, 0.4, 2.6, 2.4),
+    model("modular", 17, 5, 0.3, -0.3, 4.0, 0.4), model("modular", 39, 11, 0.0, 0.2, 6.0, 2.0),
+    model("maze", 36, 6, 0.0, 0.0, 18.0, 0.6, 11.5),
+    model("sky_cave", 36, 6, 0.0, 0.0, 7.0, 0.0, 8.0),
+    model("body", 21, 8, -0.4, 0.6, 1.8, 0.8, 0.12, False),
+    model("medkit", 29, 4, 0.5, -0.5, 0.45, 0.3), model("handprint", 30, 6, -0.9, 0.0, 0.4, 1.57, 1.3),
+    model("bones", 27, 12, 0.3, 0.3, 0.9), model("bones", 33, 9, 0.0, 0.0, 1.2, 1.0), model("bones", 39, 6, 0.0, 0.4, 1.4, 2.2),
+    model("bones", 37, 11, -0.4, 0.0, 1.0, 4.0),
+]
+level["pickups"].append({"kind": "medkit", "cell": [22, 10]})
+level["watcher"] = [16, 6]  # someone standing at the far side of the hollow
 out = Path(__file__).resolve().parent.parent / "rescue/route.json"
 out.write_text(json.dumps(level, indent=1) + "\n")

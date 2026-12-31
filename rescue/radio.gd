@@ -18,7 +18,7 @@ var static_loop := AudioStreamPlayer.new()
 var clip := ""
 
 func _ready() -> void:
-	var hiss: AudioStreamWAV = load("res://audio/static.wav").duplicate()
+	var hiss: AudioStreamWAV = load("res://audio/rescue/radio_hiss.wav").duplicate()
 	hiss.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	hiss.loop_end = int(hiss.get_length() * hiss.mix_rate)
 	static_loop.stream = hiss

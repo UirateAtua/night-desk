@@ -238,6 +238,13 @@
     32,
     11
    ]
+  },
+  {
+   "kind": "medkit",
+   "cell": [
+    22,
+    10
+   ]
   }
  ],
  "dressing": [
@@ -647,6 +654,490 @@
     0.0,
     0.0
    ]
+  },
+  {
+   "kind": "model",
+   "model": "headlamp",
+   "cell": [
+    2,
+    3
+   ],
+   "at": [
+    0.3,
+    0.2
+   ],
+   "size": 0.3,
+   "yaw": 1.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "handprint",
+   "cell": [
+    9,
+    6
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 0.35,
+   "yaw": 1.57,
+   "up": 1.2,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "puddle",
+   "cell": [
+    7,
+    4
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 1.4,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "puddle",
+   "cell": [
+    9,
+    8
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 1.2,
+   "yaw": 2.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "puddle",
+   "cell": [
+    24,
+    8
+   ],
+   "at": [
+    0.0,
+    0.2
+   ],
+   "size": 1.6,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "icicle",
+   "cell": [
+    3,
+    1
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 0.9,
+   "yaw": 0.0,
+   "up": 2.5,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle",
+   "cell": [
+    7,
+    5
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 0.5,
+   "yaw": 0.0,
+   "up": 1.7000000000000002,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle_b",
+   "cell": [
+    12,
+    6
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 2.6,
+   "yaw": 0.0,
+   "up": 6.4,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle_c",
+   "cell": [
+    15,
+    10
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 2.2,
+   "yaw": 1.3,
+   "up": 6.8,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle",
+   "cell": [
+    14,
+    8
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 3.0,
+   "yaw": 0.0,
+   "up": 6.0,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle_b",
+   "cell": [
+    25,
+    6
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 0.7,
+   "yaw": 0.0,
+   "up": 1.7,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle_c",
+   "cell": [
+    34,
+    4
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 4.5,
+   "yaw": 0.0,
+   "up": 9.5,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle_b",
+   "cell": [
+    38,
+    9
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 5.0,
+   "yaw": 2.1,
+   "up": 9.0,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "icicle",
+   "cell": [
+    37,
+    6
+   ],
+   "at": [
+    0.2,
+    0.1
+   ],
+   "size": 6.0,
+   "yaw": 0.0,
+   "up": 8.0,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "rope_coil",
+   "cell": [
+    3,
+    2
+   ],
+   "at": [
+    0.0,
+    -0.6
+   ],
+   "size": 0.6,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "rope_coil",
+   "cell": [
+    11,
+    8
+   ],
+   "at": [
+    -0.5,
+    0.4
+   ],
+   "size": 0.7,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "rope_coil",
+   "cell": [
+    25,
+    8
+   ],
+   "at": [
+    0.6,
+    -0.4
+   ],
+   "size": 0.6,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "cave_piece",
+   "cell": [
+    17,
+    12
+   ],
+   "at": [
+    0.3,
+    0.4
+   ],
+   "size": 3.0,
+   "yaw": 0.7,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "cave_piece",
+   "cell": [
+    10,
+    12
+   ],
+   "at": [
+    -0.4,
+    0.4
+   ],
+   "size": 2.6,
+   "yaw": 2.4,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "modular",
+   "cell": [
+    17,
+    5
+   ],
+   "at": [
+    0.3,
+    -0.3
+   ],
+   "size": 4.0,
+   "yaw": 0.4,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "modular",
+   "cell": [
+    39,
+    11
+   ],
+   "at": [
+    0.0,
+    0.2
+   ],
+   "size": 6.0,
+   "yaw": 2.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "maze",
+   "cell": [
+    36,
+    6
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 18.0,
+   "yaw": 0.6,
+   "up": 11.5,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "sky_cave",
+   "cell": [
+    36,
+    6
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 7.0,
+   "yaw": 0.0,
+   "up": 8.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "body",
+   "cell": [
+    21,
+    8
+   ],
+   "at": [
+    -0.4,
+    0.6
+   ],
+   "size": 1.8,
+   "yaw": 0.8,
+   "up": 0.12,
+   "long": false
+  },
+  {
+   "kind": "model",
+   "model": "medkit",
+   "cell": [
+    29,
+    4
+   ],
+   "at": [
+    0.5,
+    -0.5
+   ],
+   "size": 0.45,
+   "yaw": 0.3,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "handprint",
+   "cell": [
+    30,
+    6
+   ],
+   "at": [
+    -0.9,
+    0.0
+   ],
+   "size": 0.4,
+   "yaw": 1.57,
+   "up": 1.3,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "bones",
+   "cell": [
+    27,
+    12
+   ],
+   "at": [
+    0.3,
+    0.3
+   ],
+   "size": 0.9,
+   "yaw": 0.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "bones",
+   "cell": [
+    33,
+    9
+   ],
+   "at": [
+    0.0,
+    0.0
+   ],
+   "size": 1.2,
+   "yaw": 1.0,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "bones",
+   "cell": [
+    39,
+    6
+   ],
+   "at": [
+    0.0,
+    0.4
+   ],
+   "size": 1.4,
+   "yaw": 2.2,
+   "up": 0.0,
+   "long": true
+  },
+  {
+   "kind": "model",
+   "model": "bones",
+   "cell": [
+    37,
+    11
+   ],
+   "at": [
+    -0.4,
+    0.0
+   ],
+   "size": 1.0,
+   "yaw": 4.0,
+   "up": 0.0,
+   "long": true
   }
+ ],
+ "watcher": [
+  16,
+  6
  ]
 }
