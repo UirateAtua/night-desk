@@ -57,41 +57,70 @@ Status legend: `[x]` done · `[~]` in progress · `[ ]` not started
 
 ### The game
 
-| Phase | What happens | Tools |
-| --- | --- | --- |
-| 1. The trek | Blizzard, a few feet of sight, wind that pushes. Muffled calls and half-buried footprints lead to a cavern | Compass, radio, flares |
-| 2. The cave | The wind stops. Dripping water, scraping. Tight tunnels | Headlamp, flares, guide rope |
-| 3. The mimic | Empty gear, torn jackets, frozen campfires. The calls repeat word for word, pitch-shifted, then use your own check-ins | Radio |
+A **psychological survival horror disguised as a rescue mission**. It takes
+away trust in two safety tools: your radio (the mimic) and your guide rope.
+The player should believe it is a rescue for as long as possible.
+
+| Theme | How the player feels it |
+| --- | --- |
+| Isolation | Nobody can reach you |
+| Uncertainty | A real survivor and the thing sound alike |
+| Vulnerability | The gear that keeps you alive is unreliable |
+| Loss of control | Rope and radio turn against you |
+| Manipulation | Something knows what you said before you went in |
+
+**Central question:** why does something underground want rescuers to come
+looking?
+
+**Rules for the thing:** it is the least explained part of the game. No early
+origin, no early clear sight, and no answer yet to whether it is animal or
+something else. It is known first by what it changes.
 
 **Look:** stark white, ice blue and black rock, broken by crimson flares.
-**Sound:** breathing inside the mask, crunching snow, drips that sometimes sound
-like tapping fingers.
+
+### Route
+
+| Area | Feeling | What is there |
+| --- | --- | --- |
+| 0. Snowfield | Overload | Blizzard, compass, footprints, broken calls |
+| 1. Entrance | Transition | The wind muffles, your breathing takes over; broken kit, a spent flare |
+| 2. Descent | Unease | Narrow ice tunnels, stronger signal, the first repeated message |
+| 3. Hollow | False safety | A huge cavern, frozen campfire, rope anchor |
+| 4. Camp | Discovery | Earlier rescuers' belongings; you recognise your own words |
+| 5. Deep passage | Paranoia | The rope no longer matches your memory; your voice on the radio |
+| 6. Source | Revelation | A vast, nearly unlit space; why rescuers keep coming |
+
+### Signature moment (build towards this)
+
+You tie off the rope and go on. Later your own check-in comes from behind you.
+Back at the junction the rope leads down a passage you know you did not take.
+The radio says, in your voice: "I'm still moving forward. Everything seems
+clear." You never said it.
 
 **Kept from the current build:** VHS filter, PSX shader, controller,
 interaction, occlusion and reverb, threat meter, step-by-step wrongness, chase
 AI, menu, tests.
 **Not carried over:** pencil plan, sharpeners, office rooms, props and story.
 
-The cave comes first because it tests the main idea with the least new
-technology. The blizzard needs a new kind of outdoor level.
+The cave comes before the blizzard because it tests the main idea with the
+least new technology.
 
 #### S0: Groundwork  `[x]`
-- Put the new game in its own scenes and levels, so the office game keeps running.
-- Add snow, ice, rock and flare colours to `levels/palette.json`, and cave and
-  blizzard presets to `levels/presets.json`. Update `AGENTS.md` to match.
-
-**Done when:** an empty rock corridor loads in the new colours and tests pass.
+- The new game has its own scene and level in `rescue/`.
+- Ice, snow and flare colours, cave and blizzard presets.
 
 #### S1: Heat or light  `[ ]`
 - One battery feeds both the heater and the headlamp (low and high).
-- Cold shows as frost on the view, shaking and louder breathing; freezing kills.
+- Cold shows as frost, shaking and louder breathing, slows you, then kills.
+- Never a dead end: clear warnings, spare power to find, and a way to recover.
 - Short test cave with one battery pickup.
 
-**Done when:** a player has to turn the lamp down at least once to survive.
+**Done when:** a player has to turn the lamp down at least once, and can always
+tell why they froze.
 
 #### S2: Flares  `[ ]`
-- Limited road flares: light, throw, burn out. Harsh red light and hard shadows.
-- Heat melts ice to uncover a clue or something worse.
+- Limited road flares that do not use the battery: light, throw, burn out.
+- Harsh red light and hard shadows; heat melts ice to uncover things.
 
 **Done when:** one hidden thing can only be found with a flare.
 
@@ -103,43 +132,72 @@ technology. The blizzard needs a new kind of outdoor level.
 **Done when:** a caller can be found by ear and signal alone.
 
 #### S4: The mimic  `[ ]`
-- Abandoned gear, torn jackets, frozen campfires.
-- Calls repeat exactly, then pitch-shifted, then replay your own check-ins.
+Each stage appears only after the one before:
+1. A normal distress call.
+2. The same call, with identical timing.
+3. The same voice, slightly pitch-shifted.
+4. One of your own check-ins, played back.
+5. Replies that seem to know what you are about to do.
 
-**Done when:** a new player notices the repeat before the game points it out.
+**Done when:** a new player notices the repeat before the game points it out,
+and by stage 5 suspects the radio is sending what they do.
 
-#### S5: The thing in the dark  `[ ]`
-- Its behaviour: how it hunts, what light and flares do to it, how you escape.
+#### S5: The guide rope  `[ ]`
+- Clip the rope to anchors and follow it back.
+- Changes arrive slowly: tighter; a different knot; vanishing round a corner;
+  leading somewhere unexplored; finally contradicting your memory.
+- It does not simply disappear. The player discovers the problem.
 
-**Done when:** one full chase can be survived or lost.
+**Done when:** the signature moment plays through in a test tunnel.
 
-#### S6: Guide rope  `[ ]`
-- Clip a rope behind you and follow it back.
-- Later it has been unclipped and re-routed deeper in.
+#### S6: The six cave areas  `[ ]`
+- Build areas 1 to 6 with abandoned gear, torn jackets and frozen campfires.
+- Narrow tunnels against huge caverns; the Hollow and Source need level
+  building beyond the current 2 m grid and 3 m ceiling.
 
-**Done when:** following the changed rope leads somewhere you did not choose.
+**Done when:** each area is recognisable and the route can be walked end to end.
 
-#### S7: The trek  `[ ]`
+#### S7: The thing in the dark  `[ ]`
+- Unseen or barely glimpsed until late; felt through moved gear, the rope and
+  sounds.
+- How it hunts, what light and flares do to it, how you escape.
+
+**Done when:** one full chase can be survived or lost, and testers still cannot
+say what it is.
+
+#### S8: The trek  `[ ]`
 - Outdoor snowfield: blowing snow, wind push, very short sight.
-- Compass, footprints that fill in over time, first distress calls, cave mouth.
+- Compass, footprints that fill in, first calls, cave mouth.
 
 **Done when:** a player reaches the cave using only compass, radio and tracks.
 
-#### S8: Art and sound  `[ ]`
-- Low-poly PSX props and textures for snow and cave.
-- Mask breathing, snow steps, drips and tapping, wind, radio voice.
+#### S9: Sound  `[ ]`
+- Outside: heavy wind, snow on gear, interference, mask breathing.
+- Cave: near silence, drips like tapping, scraping, creaking gear, an
+  unnaturally clear radio.
+- Deep: your voice, familiar noises from wrong directions, sound through rock,
+  sudden total silence.
+- Each area has its own reverb, falloff and muffling.
+
+**Done when:** testers can tell the areas apart with their eyes shut.
+
+#### S10: Art  `[ ]`
+- Low-poly PSX props and textures for snow and cave; less boxy rock.
 
 **Done when:** no office asset is left in the new game.
 
-#### S9: Story and polish  `[ ]`
-- Join the three phases, add the ending, menu, controls, credits, full playthrough.
+#### S11: Story and polish  `[ ]`
+- A plain rescue objective that slowly becomes doubtful: who sent the call,
+  were there ever survivors, why does the radio know your voice, why does the
+  rope lead deeper?
+- Ending, menu, controls, credits, full playthrough.
 
 **Done when:** a fresh clone plays from menu to ending without errors.
 
 ### Open questions
 1. Title: *Sub-Zero* or *Cold Call*?
-2. What is the thing, and is it ever seen clearly?
-3. How does it end? Is anyone really alive down there?
-4. Mimicry: replay the lines you chose (planned), or record your real voice
-   through the microphone?
-5. Who speaks the radio calls: you, friends, or generated voices?
+2. Why does it want rescuers, and how does the game end? (Needed before S6.)
+3. What is the thing? (Needed before S7.)
+4. Voices: the signature moment needs your character to say things you never
+   chose. Plan: a voiced character with recorded or generated lines, not your
+   microphone. (Needed before S3.)
