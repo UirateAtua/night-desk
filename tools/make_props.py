@@ -177,11 +177,11 @@ def desk_phone():
     m.box((0, .19, -.05), (.34, .045, .06), "black")
     for x in (-.17, .17):
         m.box((x, .175, -.05), (.09, .07, .09), "black")
-    m.tube((0, .06, .08), (0, .135, .08), .06, "brass", 10)  # rotary dial, holes up
+    m.tube((0, .06, .08), (0, .085, .08), .06, "brass", 10)  # rotary dial, holes up
     for k in range(8):
         t = math.tau * k / 10
-        m.tube((.042 * math.cos(t), .135, .08 + .042 * math.sin(t)), (.042 * math.cos(t), .139, .08 + .042 * math.sin(t)), .011, "black", 6)
-    m.tube((0, .135, .08), (0, .14, .08), .018, "dial", 8)
+        m.tube((.042 * math.cos(t), .085, .08 + .042 * math.sin(t)), (.042 * math.cos(t), .089, .08 + .042 * math.sin(t)), .011, "black", 6)
+    m.tube((0, .085, .08), (0, .09, .08), .018, "dial", 8)
     m.box((.12, .08, .09), (.03, .02, .03), "red")
     coil = []
     for i in range(97):
