@@ -1,0 +1,13 @@
+{
+ "call_a": {"who": "them", "text": "Please... we're below the ice. Can anyone hear me?"},
+ "call_b": {"who": "them", "text": "My hands are cold. Follow the signal down. Please."},
+ "check_1": {"who": "you", "text": "Rescue to base. I've entered the cave."},
+ "check_2": {"who": "you", "text": "I'm tying off the rope here."},
+ "check_3": {"who": "you", "text": "Heading deeper. No sign of anyone yet."},
+ "know_rope": {"who": "you", "text": "I'm going to tie off here."},
+ "know_flare": {"who": "you", "text": "I'm lighting a flare now."},
+ "know_heat": {"who": "you", "text": "I'm cold. I'm turning the heater on."},
+ "know_lamp": {"who": "you", "text": "Battery's low. Turning the lamp down."},
+ "know_back": {"who": "you", "text": "I think I'll turn back now."},
+ "onward": {"who": "you", "text": "I'm still moving forward. Everything seems clear."}
+}

@@ -25,3 +25,5 @@ Made for this project: the office props (`tools/make_props.py`) and the
 hallway wall and ceiling textures (`tools/make_textures.gd`).
 
 Other credits are in the README.
+
+- `audio/rescue/`: placeholder voices made for this project with espeak-ng (`tools/make_voices.py`).

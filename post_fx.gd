@@ -57,6 +57,9 @@ func set_focus(amount: float) -> void:
 func set_narrow(amount: float) -> void:
 	material.set_shader_parameter("narrow", amount)
 
+func set_frost(amount: float) -> void:
+	material.set_shader_parameter("frost", amount)
+
 # Works from the real pixel height, so the texel size stays put when resized.
 func _fit() -> void:
 	var height := maxf(1.0, get_window().size.y)

@@ -109,7 +109,23 @@ least new technology.
 - The new game has its own scene and level in `rescue/`.
 - Ice, snow and flare colours, cave and blizzard presets.
 
-#### S1: Heat or light  `[ ]`
+**S1 to S5** are built in the test cave (menu: *The Rescue*). S1 and S3 to S5
+stay `[~]` until someone has played them: their "done when" lines are about what
+a player notices. The voices are synthesised placeholders
+(`tools/make_voices.py`).
+
+| Rescue controls | |
+| --- | --- |
+| F | Headlamp: high, low, off |
+| H | Heater on or off |
+| C (hold) | Crank a little charge into the battery |
+| G | Strike a flare, then G again to throw it |
+| Mouse wheel or Z / X | Tune the radio (the call is near 4.6) |
+| 1 2 3 | Send a check-in |
+| E | Take, or clip the rope to an anchor |
+| R / Esc | Start again / menu |
+
+#### S1: Heat or light  `[~]`
 - One battery feeds both the heater and the headlamp (low and high).
 - Cold shows as frost, shaking and louder breathing, slows you, then kills.
 - Never a dead end: clear warnings, spare power to find, and a way to recover.
@@ -118,20 +134,20 @@ least new technology.
 **Done when:** a player has to turn the lamp down at least once, and can always
 tell why they froze.
 
-#### S2: Flares  `[ ]`
+#### S2: Flares  `[x]`
 - Limited road flares that do not use the battery: light, throw, burn out.
 - Harsh red light and hard shadows; heat melts ice to uncover things.
 
 **Done when:** one hidden thing can only be found with a flare.
 
-#### S3: The radio  `[ ]`
+#### S3: The radio  `[~]`
 - Tune by hand; signal strength changes with direction, to locate a caller.
 - A wrong frequency sometimes carries breathing close behind you.
 - You send check-ins by choosing a line. The game remembers which.
 
 **Done when:** a caller can be found by ear and signal alone.
 
-#### S4: The mimic  `[ ]`
+#### S4: The mimic  `[~]`
 Each stage appears only after the one before:
 1. A normal distress call.
 2. The same call, with identical timing.
@@ -142,7 +158,7 @@ Each stage appears only after the one before:
 **Done when:** a new player notices the repeat before the game points it out,
 and by stage 5 suspects the radio is sending what they do.
 
-#### S5: The guide rope  `[ ]`
+#### S5: The guide rope  `[~]`
 - Clip the rope to anchors and follow it back.
 - Changes arrive slowly: tighter; a different knot; vanishing round a corner;
   leading somewhere unexplored; finally contradicting your memory.

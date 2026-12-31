@@ -20,6 +20,7 @@ var ray := RayCast3D.new()
 var stamina := 1.0
 var winded := false
 var running := false
+var speed_scale := 1.0  # below 1 when something drags at you
 var frozen := false     # reading roots you to the spot
 var bob := 0.0
 var step_time := 0.0
@@ -71,7 +72,7 @@ func move(delta: float) -> void:
 		var z := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 		dir = (basis * Vector3(x, 0, z)).normalized()
 	running = sprint(dir != Vector3.ZERO and Input.is_physical_key_pressed(KEY_SHIFT), delta)
-	var wanted := dir * (SPRINT if running else WALK)
+	var wanted := dir * (SPRINT if running else WALK) * speed_scale
 	velocity = Vector3.ZERO if frozen else velocity.move_toward(wanted, (ACCEL if dir != Vector3.ZERO else DECEL) * delta)
 	move_and_slide()
 	# Head bob while walking, slow breathing when still.

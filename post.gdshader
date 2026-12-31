@@ -9,6 +9,7 @@ uniform float grain : hint_range(0.0, 0.2) = 0.045;
 uniform float tracking : hint_range(0.0, 0.3) = 0.0;
 uniform float roll = 0.0;  // height of the tracking band, moved by post_fx.gd
 uniform float narrow : hint_range(0.0, 1.0) = 0.0;  // tunnel vision, from main.gd
+uniform float frost : hint_range(0.0, 1.0) = 0.0;  // ice creeping in from the edges
 uniform float vignette : hint_range(0.0, 1.0) = 0.7;
 const float BAYER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 
@@ -30,6 +31,8 @@ void fragment() {
 	vec3 c = vec3(texture(screen, uv + shift).r, texture(screen, uv).g, texture(screen, uv - shift).b);
 	c *= 1.0 - smoothstep(0.25, 0.75, length(centred)) * vignette;
 	c *= 1.0 - smoothstep(0.12, 0.55, length(centred)) * narrow;
+	float rime = smoothstep(0.62 - frost * 0.3, 0.72, length(centred) + (hash(floor(FRAGCOORD.xy / (block * 3.0))) - 0.5) * 0.14);
+	c = mix(c, vec3(0.62, 0.77, 0.85), rime * frost);
 	c *= (1.0 - scanlines * step(0.5, fract(FRAGCOORD.y / block))) * (1.0 + scanlines * 0.5);  // same brightness overall
 	c += (hash(floor(FRAGCOORD.xy / block) + tick) - 0.5) * grain;
 	c += band * hash(vec2(floor(FRAGCOORD.x / (block * 6.0)), line + tick)) * tracking;
