@@ -87,7 +87,7 @@ something else. It is known first by what it changes.
 | 2. Descent | Unease | Narrow ice tunnels, stronger signal, the first repeated message |
 | 3. Hollow | False safety | A huge cavern, frozen campfire, rope anchor |
 | 4. Camp | Discovery | Earlier rescuers' belongings; you recognise your own words |
-| 5. Deep passage | Paranoia | The rope no longer matches your memory; your voice on the radio |
+| 5. Deep passage | Paranoia | A fork; the rope no longer matches your memory; your voice on the radio |
 | 6. Source | Revelation | A vast, nearly unlit space; why rescuers keep coming |
 
 ### Signature moment (build towards this)
@@ -169,9 +169,30 @@ and by stage 5 suspects the radio is sending what they do.
 **Done when:** the signature moment plays through in a test tunnel.
 
 #### S6: The six cave areas  `[~]`
-- Build areas 1 to 6 with abandoned gear, torn jackets and frozen campfires.
-- Narrow tunnels against huge caverns; the Hollow and Source need level
-  building beyond the current 2 m grid and 3 m ceiling.
+Redesigned 2027-01-01. The text grid says where you can walk; `rescue/rock.gd`
+draws rounded, uneven rock round it, with a vaulted roof that eases from one
+area's height to the next, rubble at the foot of the walls, and stalagmites,
+stalactites and columns. One way runs west to east:
+
+![Map of the route](docs/rescue-map.png)
+
+| Area | Shape | What leads you on, and what you find |
+| --- | --- | --- |
+| Entrance | A mouth that funnels in, snow blown inside | Daylight behind you, broken kit, a spent flare |
+| Descent | A low, winding squeeze with one resting spot | Puddles, a jacket, a handprint |
+| Hollow | A great round cavern | Frozen fire, one tent, the rope anchor, someone at the far side |
+| Camp | A sheltered chamber up a short neck | Tents backed to the wall round the fire, a body, the recorder, a warning |
+| Deep passage | A fork: east is on, south is not; a niche behind ice | Less gear, less light |
+| Source | A vast chamber | A trail of bones thickening toward the radio |
+
+- [x] Six areas with their own shape, height, air and sound.
+- [x] Checked automatically: the route can be walked end to end, the walls have
+  no gaps, and no rock stands where you can walk.
+- [ ] Playtest: can a new player find the way without getting lost?
+- [ ] Judge the darkness of the Camp, Deep passage and Source on a real screen
+  (the values are in `levels/presets.json`).
+- [ ] Depth: the floor is level throughout. A real climb down needs the player,
+  the rope and the thing to handle height.
 
 **Done when:** each area is recognisable and the route can be walked end to end.
 

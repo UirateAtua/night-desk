@@ -1,5 +1,5 @@
 class_name Dressing
-# S6: what earlier people left behind, built from plain boxes until S10 art.
+# What earlier people left behind, built from plain boxes.
 
 static func make(root: Node3D, kind: String, at: Vector3, height: float) -> Node3D:
 	var n := Node3D.new()
@@ -37,14 +37,17 @@ static func make(root: Node3D, kind: String, at: Vector3, height: float) -> Node
 			_box(n, Vector3(0, 0.06, 0), Vector3(0.26, 0.12, 0.18), "#1b2023")
 			_box(n, Vector3(0.08, 0.13, 0), Vector3(0.03, 0.02, 0.03), "#c0101c")
 		"scrawl":  # a sheet pinned to the rock
-			_box(n, Vector3(0, 1.3, 0), Vector3(0.45, 0.35, 0.03), "#cfb785")
-		"stalagmite":
-			for i in 4:
-				var w := 0.5 - i * 0.11
-				LevelBuilder.box(n, Vector3(0, 0.2 + i * 0.4, 0), Vector3(w, 0.4, w), "rock")
+			LevelBuilder.box(n, Vector3(0, 1.3, 0), Vector3(0.45, 0.35, 0.03), "snow", false)
+			for i in 3:
+				_box(n, Vector3(-0.02 * i, 1.39 - 0.09 * i, 0.02), Vector3(0.32 - 0.05 * i, 0.025, 0.01), "#4a1210")
+		"mouth":  # the way out: snow heaped under a pale gap
+			_box(n, Vector3(0, 1.0, 0), Vector3(1.1, 1.5, 0.04), "#5d8aa8")
+			_box(n, Vector3(-0.08, 1.1, 0.03), Vector3(0.6, 0.9, 0.03), "#9fc4d8")
+			for i in 5:
+				_box(n, Vector3((i - 2) * 0.36, 0.14 + 0.08 * (i % 2), 0.12), Vector3(0.5, 0.34 + 0.18 * (i % 2), 0.45), "snow").rotation.y = i * 0.6
 		"medkit":
 			Prop.place(n, "medkit", Vector3.ZERO, 0.35, 0.4, true)
-		"column":  # floor to roof, at a cell corner so the middle stays walkable
+		"column":  # the test levels' square one; the route draws its own
 			LevelBuilder.box(n, Vector3(-0.75, height / 2, -0.75), Vector3(0.5, height, 0.5), "rock")
 	return n
 

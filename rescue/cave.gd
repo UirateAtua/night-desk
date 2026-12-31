@@ -6,6 +6,7 @@ extends Node3D
 const MELT := 3.0  # seconds of flare heat to clear an ice plug
 
 var level: Level
+var rock: CaveRock  # the route's rock; the test cave is still boxes
 var data: Dictionary
 var player: Player
 var env: Environment
@@ -55,7 +56,12 @@ func _ready() -> void:
 	for problem in Lint.layout_errors(level):
 		push_error("cave: " + problem)
 	Mix.setup(level)
-	LevelBuilder.build(level, self)
+	if data.get("organic", false):
+		var tight: Array = data.ice.map(func(c): return Vector2i(c[0], c[1]))
+		rock = CaveRock.new(level, tight)
+		rock.build(self)
+	else:
+		LevelBuilder.build(level, self)
 	_build_air()
 	player = Player.new()
 	player.position = level.center(level.find("P")[0]) + Vector3(0, 0.05, 0)
@@ -128,7 +134,7 @@ func _build_things() -> void:
 		var it := Interactable.make(self, at + Vector3(0, 0.3, 0), Vector3(0.7, 0.6, 0.7), label, Callable())
 		it.action = take.bind(p.kind, node, it)
 	for c in data.ice:
-		var node := LevelBuilder.box(self, _cell(c) + Vector3(0, 1.5, 0), Vector3(Level.CELL, 3, Level.CELL * 0.9), "ice")
+		var node := LevelBuilder.box(self, _cell(c) + Vector3(0, 1.5, 0), Vector3(Level.CELL + 0.5, 3, Level.CELL * 0.9), "ice")
 		ice.append({"node": node, "heat": 0.0})
 	# What is at the end of the call.
 	var lair := _cell(data.caller)
@@ -139,20 +145,37 @@ func _build_dressing() -> void:
 	for d in data.get("dressing", []):
 		var cell := Vector2i(d.cell[0], d.cell[1])
 		var at := level.center(cell) + Vector3(d.at[0], 0, d.at[1])
+		var up: float = d.get("up", 0.0)
+		var face := 0.0
+		if d.has("wall"):  # leant on or hung from the rock, wherever that is
+			var dir: Vector2 = {"n": Vector2(0, -1), "s": Vector2(0, 1), "w": Vector2(-1, 0), "e": Vector2(1, 0)}[d.wall]
+			var flat: bool = d.kind in ["scrawl", "mouth"] or d.get("model", "") == "handprint"
+			var hit := rock.wall_point(at, dir, maxf(up, 1.3 if flat else 0.3))
+			var back: float = 0.08 if flat else 0.55
+			at = Vector3(hit.x - dir.x * back, 0, hit.z - dir.y * back)
+			face = atan2(-dir.x, -dir.y)
 		if d.kind == "model":
-			_model(d, at + Vector3(0, d.up, 0))
+			if d.get("hang", false):
+				up = rock.roof_at(Vector2(at.x, at.z)) - d.size + 0.15
+			var model := _model(d, at + Vector3(0, up, 0))
+			if d.has("wall") and d.model == "handprint":
+				model.rotation.y = face
+			continue
+		if d.kind == "column" and rock:
+			rock.column(self, at)
 			continue
 		var node := Dressing.make(self, d.kind, at, level.height(cell, LevelBuilder.H))
+		node.rotation.y = face
 		match d.kind:
 			"pack":
 				gear.append({"node": node, "home": at, "moved": false})
 			"recorder":
 				Interactable.make(self, at + Vector3(0, 0.2, 0), Vector3(0.6, 0.5, 0.6), "Play the recorder", recorder)
 			"scrawl":
-				Interactable.make(self, at + Vector3(0, 1.3, 0), Vector3(0.6, 0.5, 0.2), "Read", func():
+				Interactable.make(self, at + Vector3(0, 1.3, 0), Vector3(0.6, 0.6, 0.6), "Read", func():
 					say("Scrawled: IT LISTENS. DON'T RUN. TURN THE RADIO AWAY. A FLARE HOLDS IT OFF.", 9.0))
 
-func _model(d: Dictionary, at: Vector3) -> void:
+func _model(d: Dictionary, at: Vector3) -> Node3D:
 	var node := Prop.place(self, d.model, at, d.size, d.yaw, d.long)
 	match d.model:
 		"maze": Prop.paint(node, LevelBuilder.material("rock"))
@@ -160,6 +183,7 @@ func _model(d: Dictionary, at: Vector3) -> void:
 		"handprint": Prop.tint(node, 0.8, true)
 		"body":  # frozen where he sat down
 			node.rotation.x = -PI / 2 + 0.15
+	return node
 
 # Someone stands across the hollow. Go nearer and there is no one.
 func _watch() -> void:

@@ -156,6 +156,28 @@ func route() -> Node:
 	await ticks(5)
 	return c
 
+func caller(c: Node) -> Vector2i:
+	return Vector2i(c.data.caller[0], c.data.caller[1])
+
+# The rock is drawn round the grid: it must close you in without eating into it.
+func walls(c: Node) -> void:
+	var inside := true
+	var closed := true
+	for y in c.level.grid.size():
+		for x in c.level.grid[y].length():
+			var cell := Vector2i(x, y)
+			if c.level.at(cell) == "#":
+				continue
+			var mid: Vector3 = c.level.center(cell)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var edge := Vector2(mid.x, mid.z) + Vector2(d) * 0.99
+				inside = inside and c.rock._sample(c.rock.field, edge) < 0.0
+				var from := Transform3D(Basis.IDENTITY, mid + Vector3(0, 0.05, 0))
+				if c.level.at(cell + d) == "#":
+					closed = closed and c.player.test_move(from, Vector3(d.x, 0, d.y) * 5.0)
+	check(inside, "no rock stands inside a walkable cell")
+	check(closed, "and there is no gap in the walls")
+
 # S6
 func areas() -> void:
 	var level := Level.read("res://rescue/route.json")
@@ -167,8 +189,9 @@ func areas() -> void:
 
 	var c := await route()
 	var p: Player = c.player
+	walls(c)
 	# Every step of the way there is walked with the real body, so nothing blocks it.
-	var way: Array = [c.level.find("P")[0]] + c.level.path(c.level.find("P")[0], Vector2i(38, 6), [])
+	var way: Array = [c.level.find("P")[0]] + c.level.path(c.level.find("P")[0], caller(c), [])
 	var stuck := []
 	for i in way.size() - 1:
 		var from: Vector3 = c.level.center(way[i]) + Vector3(0, 0.05, 0)
@@ -179,13 +202,13 @@ func areas() -> void:
 	for cell in way:
 		seen[c.level.room_at(cell).id] = true
 	check(seen.size() == 6, "and passes through all six")
-	p.position = c.level.center(Vector2i(14, 8))
+	p.position = c.level.center(Vector2i(17, 11))
 	await create_timer(1.8).timeout
 	check(c.room_id == "hollow" and is_equal_approx(c.env.fog_density, c.level.presets.cave_hollow.fog_density), "each area has its own air")
 	var pack: Dictionary = c.gear[0]
 	p.position = pack.home + Vector3(1, 0, 0)
 	await ticks(3)
-	p.position = c.level.center(Vector2i(2, 2))
+	p.position = c.level.center(c.level.find("P")[0])
 	await ticks(3)
 	check(pack.moved, "gear is not where you left it")
 	c.check_in(3)
@@ -229,7 +252,7 @@ func dark() -> void:
 	var c := await route()
 	var p: Player = c.player
 	check(c.thing.state == "waiting" and not c.thing.visible, "it is not seen on the way down")
-	p.position = c.level.center(Vector2i(38, 6))
+	p.position = c.level.center(caller(c))
 	await ticks(3)
 	check(c.thing.state == "hunting" and c.thing.position.distance_to(p.position) > 8.0, "finding the radio wakes it")
 	c.radio.voice.stop()
@@ -244,7 +267,7 @@ func dark() -> void:
 	c = await route()
 	p = c.player
 	c.survival.heater = true
-	p.position = c.level.center(Vector2i(38, 6))
+	p.position = c.level.center(caller(c))
 	await ticks(3)
 	for i in 900:
 		if c.state != "play": break
@@ -257,7 +280,7 @@ func dark() -> void:
 	c = await route()
 	p = c.player
 	c.survival.heater = true
-	p.position = c.level.center(Vector2i(38, 6))
+	p.position = c.level.center(caller(c))
 	await ticks(3)
 	c.flare_key()
 	for i in 600:
