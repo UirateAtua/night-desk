@@ -155,8 +155,7 @@ static func build(level: Level, root: Node3D) -> void:
 static func _desk(root: Node3D, mid: Vector3) -> void:
 	model(root, "desk_metal", mid)
 	box(root, mid + Vector3(0, 0.4, 0), Vector3(1.4, 0.8, 0.7), null)
-	box(root, mid + Vector3(0.2, 0.82, 0.1), Vector3(0.32, 0.12, 0.22), "rust", false)  # phone
-	box(root, mid + Vector3(0.2, 0.91, 0.1), Vector3(0.36, 0.06, 0.08), "metal", false)  # handset
+	model(root, "desk_phone", mid + Vector3(0.2, 0.79, 0.05))
 	light(root, mid + Vector3(0.5, 1.3, 0), Color("ffaa55"), 1.0, 5)
 
 # A frame with the gaps either side filled, turned to span the passage.

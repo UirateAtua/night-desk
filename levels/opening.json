@@ -317,6 +317,46 @@
     6
    ],
    "side": "w"
+  },
+  {
+   "id": "gauges",
+   "cell": [
+    7,
+    4
+   ],
+   "side": "n"
+  },
+  {
+   "id": "valve",
+   "cell": [
+    8,
+    4
+   ],
+   "side": "s"
+  },
+  {
+   "id": "intercom",
+   "cell": [
+    6,
+    4
+   ],
+   "side": "s"
+  },
+  {
+   "id": "pipes",
+   "cell": [
+    12,
+    6
+   ],
+   "side": "s"
+  },
+  {
+   "id": "gauges",
+   "cell": [
+    13,
+    3
+   ],
+   "side": "w"
   }
  ],
  "locked": [

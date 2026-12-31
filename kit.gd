@@ -17,6 +17,10 @@ const PROPS := {
 	"altar": {"model": "altar", "solid": true},
 	"dagger": {"model": "dagger", "tilt": -PI / 2, "scale": 1.5, "y": 1.02, "out": 0.6},
 	"candles": {"model": "candles_melted"},
+	"gauges": {"model": "gauge_panel", "y": 1.1},
+	"valve": {"model": "valve"},
+	"pipes": {"model": "pipe_cluster"},
+	"intercom": {"model": "intercom", "y": 1.2},
 	"doll": {"model": "doll_sitting", "scale": 1.4},
 }
 const SIDES := {"n": 0.0, "w": PI / 2, "s": PI, "e": -PI / 2}
