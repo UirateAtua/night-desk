@@ -57,6 +57,10 @@ func center(c: Vector2i) -> Vector3:
 func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 
+# A room may be lower or taller than usual: "height" in metres.
+func height(c: Vector2i, usual: float) -> float:
+	return room_at(c).get("height", usual)
+
 func room_at(c: Vector2i) -> Dictionary:
 	for room in rooms:
 		var r: Array = room.rect

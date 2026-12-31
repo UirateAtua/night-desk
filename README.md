@@ -109,7 +109,8 @@ least new technology.
 - The new game has its own scene and level in `rescue/`.
 - Ice, snow and flare colours, cave and blizzard presets.
 
-**S1 to S5** are built in the test cave (menu: *The Rescue*). S1 and S3 to S5
+**S1 to S7** are built (menu: *The Rescue*, which plays the six areas in
+`rescue/route.json`, written by `tools/make_route.py`). S1 and S3 to S7
 stay `[~]` until someone has played them: their "done when" lines are about what
 a player notices. The voices are synthesised placeholders
 (`tools/make_voices.py`).
@@ -166,14 +167,14 @@ and by stage 5 suspects the radio is sending what they do.
 
 **Done when:** the signature moment plays through in a test tunnel.
 
-#### S6: The six cave areas  `[ ]`
+#### S6: The six cave areas  `[~]`
 - Build areas 1 to 6 with abandoned gear, torn jackets and frozen campfires.
 - Narrow tunnels against huge caverns; the Hollow and Source need level
   building beyond the current 2 m grid and 3 m ceiling.
 
 **Done when:** each area is recognisable and the route can be walked end to end.
 
-#### S7: The thing in the dark  `[ ]`
+#### S7: The thing in the dark  `[~]`
 - Unseen or barely glimpsed until late; felt through moved gear, the rope and
   sounds.
 - How it hunts, what light and flares do to it, how you escape.

@@ -143,4 +143,95 @@ func _initialize() -> void:
 	await ticks(2)
 	check(c.state == "out", "and can get back out")
 	c.free()
+	await areas()
+	await dark()
 	quit(1 if fails else 0)
+
+func route() -> Node:
+	var c: Node = load("res://rescue/route.tscn").instantiate()
+	root.add_child(c)
+	await ticks(5)
+	return c
+
+# S6
+func areas() -> void:
+	var level := Level.read("res://rescue/route.json")
+	check(Lint.layout_errors(level).is_empty(), "the route passes the layout lint %s" % [Lint.layout_errors(level)])
+	var ids := level.rooms.map(func(r): return r.id)
+	check(ids == ["entrance", "descent", "hollow", "camp", "deep", "source"], "six areas, in order")
+	var heights := level.rooms.map(func(r): return r.height)
+	check(heights[1] < 2.5 and heights[2] >= 8.0 and heights[5] >= 12.0, "low tunnels against huge caverns")
+
+	var c := await route()
+	var p: Player = c.player
+	# Every step of the way there is walked with the real body, so nothing blocks it.
+	var way: Array = [c.level.find("P")[0]] + c.level.path(c.level.find("P")[0], Vector2i(38, 6), [])
+	var stuck := []
+	for i in way.size() - 1:
+		var from: Vector3 = c.level.center(way[i]) + Vector3(0, 0.05, 0)
+		if p.test_move(Transform3D(Basis.IDENTITY, from), c.level.center(way[i + 1]) - c.level.center(way[i])):
+			stuck.append(way[i])
+	check(way.size() > 30 and stuck.is_empty(), "the route can be walked end to end %s" % [stuck])
+	var seen := {}
+	for cell in way:
+		seen[c.level.room_at(cell).id] = true
+	check(seen.size() == 6, "and passes through all six")
+	p.position = c.level.center(Vector2i(14, 8))
+	await create_timer(1.8).timeout
+	check(c.room_id == "hollow" and is_equal_approx(c.env.fog_density, c.level.presets.cave_hollow.fog_density), "each area has its own air")
+	var pack: Dictionary = c.gear[0]
+	p.position = pack.home + Vector3(1, 0, 0)
+	await ticks(3)
+	p.position = c.level.center(Vector2i(2, 2))
+	await ticks(3)
+	check(pack.moved, "gear is not where you left it")
+	c.check_in(3)
+	c.recorder()
+	check(c.say_text.contains("No sign of anyone"), "the camp recorder has your words")
+	c.free()
+
+# S7
+func dark() -> void:
+	var c := await route()
+	var p: Player = c.player
+	check(c.thing.state == "waiting" and not c.thing.visible, "it is not seen on the way down")
+	p.position = c.level.center(Vector2i(38, 6))
+	await ticks(3)
+	check(c.thing.state == "hunting" and c.thing.position.distance_to(p.position) > 8.0, "finding the radio wakes it")
+	c.radio.voice.stop()
+	for i in 1500:
+		if c.state != "play" or c.thing.state == "gone": break
+		c.call_wait = 100.0
+		await physics_frame
+	check(c.state == "dead" or c.thing.state == "gone", "the chase ends one way or the other")
+	c.free()
+
+	# Heard: it comes to you.
+	c = await route()
+	p = c.player
+	c.survival.heater = true
+	p.position = c.level.center(Vector2i(38, 6))
+	await ticks(3)
+	for i in 900:
+		if c.state != "play": break
+		c.thing.noise(p.position, "run")
+		await physics_frame
+	check(c.state == "dead" and c.ending.text.contains("SOMETHING"), "keep making noise and it has you")
+	c.free()
+
+	# A flare holds it off; silence loses it.
+	c = await route()
+	p = c.player
+	c.survival.heater = true
+	p.position = c.level.center(Vector2i(38, 6))
+	await ticks(3)
+	c.flare_key()
+	for i in 600:
+		c.thing.noise(p.position, "run")
+		await physics_frame
+	check(c.state == "play" and c.thing.position.distance_to(p.position) > 4.0, "a flare holds it off")
+	c.call_wait = 100.0
+	c.radio.voice.stop()
+	for i in 560: await physics_frame
+	check(c.thing.state == "gone" and c.state == "play", "give it nothing to hear and it loses you")
+	c.free()

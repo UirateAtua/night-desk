@@ -45,16 +45,16 @@ static func box(root: Node3D, pos: Vector3, size: Vector3, look, solid := true) 
 
 # The visible side of a wall: one flat sheet on the cell edge. Drawing the
 # collision box instead would leave end faces that flicker at corners.
-static func _face(root: Node3D, mid: Vector3, d: Vector2i, look: String) -> void:
+static func _face(root: Node3D, mid: Vector3, d: Vector2i, look: String, tall := H, base := 0.0) -> void:
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(Level.CELL, H)
+	plane.size = Vector2(Level.CELL, tall)
 	plane.orientation = PlaneMesh.FACE_Z
 	plane.subdivide_width = ceili(Level.CELL / CUT) - 1
-	plane.subdivide_depth = ceili(H / CUT) - 1
+	plane.subdivide_depth = ceili(tall / CUT) - 1
 	mesh.mesh = plane
 	mesh.material_override = material(look)
-	mesh.position = mid + Vector3(d.x, 0, d.y) * (Level.CELL / 2) + Vector3(0, H / 2, 0)
+	mesh.position = mid + Vector3(d.x, 0, d.y) * (Level.CELL / 2) + Vector3(0, base + tall / 2, 0)
 	mesh.rotation.y = atan2(-d.x, -d.y)
 	root.add_child(mesh)
 
@@ -117,12 +117,16 @@ static func build(level: Level, root: Node3D) -> void:
 			var look: Dictionary = level.presets[level.room_at(c).get("preset", "hallway_dim")]
 			var mid := level.center(c)
 			box(root, mid + Vector3(0, -0.1, 0), Vector3(k, 0.2, k), look.floor)
-			box(root, mid + Vector3(0, H + 0.1, 0), Vector3(k, 0.2, k), look.get("ceiling", "ceiling"), false)
+			var h := level.height(c, H)
+			box(root, mid + Vector3(0, h + 0.1, 0), Vector3(k, 0.2, k), look.get("ceiling", "ceiling"), false)
 			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				if level.at(c + d) == "#":
-					var size := Vector3(0.2, H, k) if d.x != 0 else Vector3(k, H, 0.2)
-					box(root, mid + Vector3(d.x, 0, d.y) * (k / 2 + 0.1) + Vector3(0, H / 2, 0), size, null)
-					_face(root, mid, d, look.wall)
+					var size := Vector3(0.2, h, k) if d.x != 0 else Vector3(k, h, 0.2)
+					box(root, mid + Vector3(d.x, 0, d.y) * (k / 2 + 0.1) + Vector3(0, h / 2, 0), size, null)
+					_face(root, mid, d, look.wall, h)
+				elif level.height(c + d, H) < h:  # the rock above a lower opening
+					var low := level.height(c + d, H)
+					_face(root, mid, d, look.wall, h - low, low)
 			match level.at(c):
 				"D": _doorway(root, level, c, look.wall)
 				"S": model(root, "stairs_wood", mid, PI / 2, 1.3)

@@ -2,7 +2,7 @@ extends Node3D
 # The Rescue, test cave: battery and cold, flares, the radio, what answers on
 # it, and the guide rope. Esc goes to the menu, R starts again.
 
-const LEVEL := "res://rescue/cave.json"
+@export var level_path := "res://rescue/cave.json"  # the test cave
 const MELT := 3.0  # seconds of flare heat to clear an ice plug
 
 var level: Level
@@ -13,6 +13,11 @@ var survival := Survival.new()
 var radio := Radio.new()
 var mimic := Mimic.new()
 var rope := Rope.new()
+var thing := Thing.new()
+var gear: Array = []   # packs that are not where you left them
+var room_id := ""
+var scrape_wait := 20.0
+var rng := RandomNumberGenerator.new()
 var flares := 2
 var held: Flare
 var ice: Array = []   # {node, heat}
@@ -38,8 +43,9 @@ var ending := Label.new()
 func _ready() -> void:
 	get_node("/root/PostFX").set_narrow(0.0)
 	get_node("/root/PostFX").set_threat(0.0, true)  # the filter outlives a restart
-	level = Level.read(LEVEL)
-	data = JSON.parse_string(FileAccess.get_file_as_string(LEVEL))
+	level = Level.read(level_path)
+	data = JSON.parse_string(FileAccess.get_file_as_string(level_path))
+	rng.seed = 7
 	for problem in Lint.layout_errors(level):
 		push_error("cave: " + problem)
 	Mix.setup(level)
@@ -54,6 +60,8 @@ func _ready() -> void:
 	for c in data.lure:
 		rope.lure.append(level.center(Vector2i(c[0], c[1])))
 	_build_things()
+	_build_dressing()
+	add_child(thing)
 	add_child(radio)
 	radio.heard.connect(mimic.heard)
 	_build_ui()
@@ -65,7 +73,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	get_node("/root/PostFX").set_frost(0.0)
 
-# One preset for the whole cave: the one where you start.
+# Fog and light follow the area you are in; this starts them off.
 func _build_air() -> void:
 	var look: Dictionary = level.presets[level.room_at(level.find("P")[0]).preset]
 	env = Environment.new()
@@ -104,6 +112,26 @@ func _build_things() -> void:
 	var lair := _cell(data.caller)
 	LevelBuilder.box(self, lair + Vector3(-0.3, 0.08, 0.3), Vector3(0.8, 0.14, 0.55), "#4a1210", false)
 	LevelBuilder.box(self, lair + Vector3(0.35, 0.1, 0.1), Vector3(0.12, 0.2, 0.08), "#1b2023", false)
+
+func _build_dressing() -> void:
+	for d in data.get("dressing", []):
+		var cell := Vector2i(d.cell[0], d.cell[1])
+		var at := level.center(cell) + Vector3(d.at[0], 0, d.at[1])
+		var node := Dressing.make(self, d.kind, at, level.height(cell, LevelBuilder.H))
+		match d.kind:
+			"pack":
+				gear.append({"node": node, "home": at, "moved": false})
+			"recorder":
+				Interactable.make(self, at + Vector3(0, 0.2, 0), Vector3(0.6, 0.5, 0.6), "Play the recorder", recorder)
+			"scrawl":
+				Interactable.make(self, at + Vector3(0, 1.3, 0), Vector3(0.6, 0.5, 0.2), "Read", func():
+					say("Scrawled: IT LISTENS. DON'T RUN. TURN THE RADIO AWAY. A FLARE HOLDS IT OFF.", 9.0))
+
+# The camp: someone else's recorder, with your words on it.
+func recorder() -> void:
+	var id: String = radio.checkins.back() if not radio.checkins.is_empty() else "check_2"
+	play(id, null, -6.0, 0.96)
+	say("The recorder, older than your visit: \"%s\"" % radio.lines[id].text, 8.0)
 
 func _build_ui() -> void:
 	var held_layer := CanvasLayer.new()
@@ -151,7 +179,8 @@ func play(id: String, at = null, db := 0.0, pitch := 1.0, loop := false) -> Node
 	if at != null:
 		p.position = at
 		var query := PhysicsRayQueryParameters3D.create(player.cam.global_position, at, 1, [player.get_rid()])
-		p.bus = "tunnel" if get_world_3d().direct_space_state.intersect_ray(query).is_empty() else "tunnel_muffled"
+		var room: String = level.room_at(level.cell_of(at)).get("id", "World")
+		p.bus = room if get_world_3d().direct_space_state.intersect_ray(query).is_empty() else room + "_muffled"
 	p.play()
 	return p
 
@@ -195,6 +224,7 @@ func _carry() -> void:
 
 func check_in(n: int) -> void:
 	var id := "check_%d" % n
+	thing.noise(player.position, "call")
 	radio.checkins.append(id)
 	play(id, null, -4.0)
 	say("YOU: " + radio.lines[id].text)
@@ -224,6 +254,11 @@ func _physics_process(delta: float) -> void:
 	_melt(delta)
 	_radio(delta)
 	_junction(delta)
+	_signs(delta)
+	_listen()
+	if thing.step(delta, level, player.position, _burning()):
+		_end("dead", "SOMETHING HAS YOU\nIt goes where it last heard you. A flare holds it off.\nR to try again")
+		return
 	_goal()
 	if survival.dead():
 		_end("dead", "YOU FROZE\n" + survival.cause() + "\nR to try again")
@@ -287,8 +322,72 @@ func _goal() -> void:
 	if not found and player.position.distance_to(_cell(data.caller)) < 1.8:
 		found = true
 		say("Nobody is here. A torn jacket. A radio, still warm. Get back out.", 8.0)
+		if data.has("dressing"):  # the test cave has nothing living in it
+			wake()
 	if found and level.cell_of(player.position) == level.find("P")[0]:
 		_end("out", "YOU ARE OUT\nBehind you, someone is still asking for help.\nR to go again")
+
+func _burning() -> Array:
+	return get_children().filter(func(f): return f is Flare and not f.is_queued_for_deletion())
+
+# It starts from the far side of where you are, out of the light.
+func wake() -> void:
+	var here := level.cell_of(player.position)
+	var from := here
+	for d in [Vector2i(2, -5), Vector2i(2, 5), Vector2i(-5, 4), Vector2i(-5, -4), Vector2i(-7, 0)]:
+		var c: Vector2i = here + d
+		if level.at(c) != "#" and not level.path(c, here, []).is_empty():
+			from = c
+			break
+	if from == here:
+		return
+	thing.begin(level.center(from), player.position)
+	play("wall_grind", level.center(from) + Vector3(0, 2, 0), 8.0, 0.5)
+	say("Something heavy moves in the dark.", 6.0)
+
+# What you give it to hear.
+func _listen() -> void:
+	var speed := player.velocity.length()
+	if speed > Player.WALK + 0.2:
+		thing.noise(player.position, "run")
+	elif speed > 0.3:
+		thing.noise(player.position, "walk")
+	if survival.cranking:
+		thing.noise(player.position, "crank")
+	if radio.voice.playing and radio.strength > 0.3:
+		thing.noise(player.position, "radio")
+
+# Before it is ever seen: scraping behind the rock, and gear that has moved.
+func _signs(delta: float) -> void:
+	if not data.has("dressing") or thing.state == "hunting":
+		return
+	if not room_id in ["", "entrance", "descent"]:
+		scrape_wait -= delta
+		if scrape_wait <= 0.0:
+			scrape_wait = rng.randf_range(18.0, 35.0)
+			var back := player.position + player.basis.z * 6.0 + Vector3(rng.randf_range(-3, 3), 1.0, 0)
+			play("pencil_erase" if rng.randf() < 0.6 else "knock", back, 2.0, 0.45)
+	for g in gear:
+		var far: bool = player.position.distance_to(g.home) > 12.0
+		if not g.moved and g.get("seen", false) and far:
+			g.moved = true
+			g.node.position += Vector3(-0.8, 0, -0.8)
+			g.node.rotation.z = 1.5
+		elif player.position.distance_to(g.home) < 5.0:
+			g.seen = true
+
+func _area() -> void:
+	var room := level.room_at(level.cell_of(player.position))
+	if room.is_empty() or room.id == room_id:
+		return
+	room_id = room.id
+	var look: Dictionary = level.presets[room.preset]
+	var fade := create_tween().set_parallel()
+	fade.tween_property(env, "fog_light_color", Color(look.fog), 1.5)
+	fade.tween_property(env, "background_color", Color(look.fog), 1.5)
+	fade.tween_property(env, "fog_density", look.fog_density, 1.5)
+	fade.tween_property(env, "ambient_light_color", Color(look.ambient), 1.5)
+	fade.tween_property(env, "ambient_light_energy", look.ambient_energy, 1.5)
 
 func _end(how: String, text: String) -> void:
 	state = how
@@ -300,11 +399,16 @@ func _end(how: String, text: String) -> void:
 # Cold shows: frost at the edges, shaking, louder breathing.
 func _process(delta: float) -> void:
 	var cold := survival.cold() if state != "out" else 0.0
+	_area()
 	var fx := get_node("/root/PostFX")
+	var near := 0.0
+	if thing.state == "hunting" and state == "play":
+		near = clampf(1.0 - thing.position.distance_to(player.position) / 20.0, 0.2, 1.0)
+	fx.set_threat(near)
 	fx.set_frost(cold)
 	clock += delta * 40.0
 	player.cam.rotation.z = shake.get_noise_1d(clock) * 0.05 * cold
-	var strain := maxf(cold, 1.0 - player.stamina)
+	var strain := maxf(maxf(cold, 1.0 - player.stamina), near)
 	breathing.volume_db = lerpf(-28.0, 0.0, strain) if strain > 0.1 else -60.0
 	breathing.pitch_scale = lerpf(0.9, 1.4, strain)
 	say_left -= delta
