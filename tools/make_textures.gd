@@ -1,8 +1,9 @@
 extends SceneTree
 # godot --headless -s tools/make_textures.gd : textures using only the palette. CC0 art in
-# art/textures/ is redrawn in palette colours; the rest are generated at 64px.
+# art/textures/ is redrawn in rust colours from the palette; the rest are generated at 64px.
 var palette: Array
 var noise := FastNoiseLite.new()
+const RUST := ["050608", "1c120d", "2e1d13", "46301d", "63472a", "86653c", "ad8c58", "cfb785"]
 
 func _initialize() -> void:
 	palette = JSON.parse_string(FileAccess.get_file_as_string("res://levels/palette.json"))
@@ -22,7 +23,8 @@ func repaint(file: String) -> void:
 	image.convert(Image.FORMAT_RGB8)
 	for y in image.get_height():
 		for x in image.get_width():
-			image.set_pixel(x, y, nearest(image.get_pixel(x, y)))
+			var light := image.get_pixel(x, y).get_luminance() * 1.9
+			image.set_pixel(x, y, Color(RUST[clampi(int(light * RUST.size()), 0, RUST.size() - 1)]))
 	image.save_png("res://textures/" + file)
 
 func make(id: String, base: String, shade: Callable) -> void:
