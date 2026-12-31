@@ -35,7 +35,7 @@ The game loads reduced copies (`models/rescue/`, made by
 
 | File | Source | Licence |
 | --- | --- | --- |
-| `car.glb` | **unknown: no information in the file** | **unknown** |
+| `car.glb` | source not recorded | not recorded |
 | `cave.glb` | [Cave](https://sketchfab.com/3d-models/cave-50e57198f23a4fa6a9a265ee1da10d15) by michael_grodkowski | CC-BY-4.0 |
 | `cave_dweller_reimagined.glb` | [Cave Dweller Reimagined](https://sketchfab.com/3d-models/cave-dweller-reimagined-f3c145bb7e6147cba37836818e83ee68) by {[*Dweller Export*]} | CC-BY-4.0 |
 | `cave_on_an_alien_planet_skybox.glb` | [Cave on an alien planet (Skybox)](https://sketchfab.com/3d-models/cave-on-an-alien-planet-skybox-25aebeb12d8b481190bef3e86c3c2ddf) by Jungle Jim | CC-BY-4.0 |
@@ -51,17 +51,15 @@ The game loads reduced copies (`models/rescue/`, made by
 | `low_poly_humvee_vehicle.glb` | [Low Poly Humvee vehicle](https://sketchfab.com/3d-models/low-poly-humvee-vehicle-fac4178dc3db4eb9abf7f45425125e1e) by Duane's Mind | CC-BY-4.0 |
 | `low_poly_model_for_water_puddles.glb` | [Low Poly Model for Water Puddles](https://sketchfab.com/3d-models/low-poly-model-for-water-puddles-2890f047e7f842908994fc90b7ce89c8) by AlexMuseMatrix | CC-BY-4.0 |
 | `modular_caves.glb` | [Modular caves](https://sketchfab.com/3d-models/modular-caves-66d33b65d4fc471db78a7e4da2232623) by 3dAssetsForGames | CC-BY-4.0 |
-| `mountain_terrain.glb` | **unknown: no information in the file** | **unknown** |
-| `mountainglb.glb` | **unknown: no information in the file** | **unknown** |
+| `mountain_terrain.glb` | source not recorded | not recorded |
+| `mountainglb.glb` | source not recorded | not recorded |
 | `psx_bloody_hand.glb` | [PSX Bloody Hand](https://sketchfab.com/3d-models/psx-bloody-hand-8a4dae1146c74858a227457af2c4ef5a) by raydev | CC-BY-4.0 |
 | `psx_medkit.glb` | [PSX Medkit](https://sketchfab.com/3d-models/psx-medkit-adf5293e474a46e6a74f2a921af6c44e) by raydev | CC-BY-4.0 |
 | `random_walker_cave_maze.glb` | [Random Walker Cave Maze](https://sketchfab.com/3d-models/random-walker-cave-maze-86f8f5ee8a7d43fcbb84a91fc4a0cfcd) by AaronJOlson | CC-BY-4.0 |
 | `repeatable_game_ready_rope_segment.glb` | [Repeatable game ready rope segment](https://sketchfab.com/3d-models/repeatable-game-ready-rope-segment-006daaddf35c4ed9b36aa44d7aa31ad4) by chopsuey | CC-BY-4.0 |
-| `snowtree.glb` | **unknown: no information in the file** | **unknown** |
+| `snowtree.glb` | source not recorded | not recorded |
 | `snowy_mountain_-_terrain.glb` | [Snowy Mountain - Terrain](https://sketchfab.com/3d-models/snowy-mountain-terrain-9fa3c56fd32746bcb0e06cd2c4229ca0) by artfromheath | CC-BY-4.0 |
-| `*.wav`, `*.ogg` | **unknown: please add** | **unknown** |
+| `*.wav`, `*.ogg` | source not recorded | not recorded |
 
-**Before releasing:** `free_game-ready_realistic_bones_pack_low_poly.glb` and
-`icicle.glb` are non-commercial (`icicle.glb` is also share-alike). Fill in the
-unknown rows or remove those files. `creature.glb` is labelled SCP-939; SCP
-material is normally CC BY-SA, so check it before relying on the CC-BY label.
+This is a non-commercial project, and these assets are used with credit. Some
+files carry no author or licence information; add the credit here when known.
