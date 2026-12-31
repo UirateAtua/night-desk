@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 tools/make_props.py : writes the rusted, riveted props into models/.
+"""python3 tools/make_props.py : writes the office props into models/.
 One 128px palette texture is shared by all of them, so they match.
 Back of each model faces -Z, the floor is y=0."""
 import io, json, math, os, random, struct
@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PAL = [tuple(bytes.fromhex(h)) for h in json.load(open(os.path.join(ROOT, "levels/palette.json")))]
 C = lambda h: tuple(bytes.fromhex(h))
-TILES = ["steel", "dark", "red", "brass", "dial", "black", "grille", "lamp"]
+TILES = ["steel", "dark", "red", "brass", "dial", "black", "grille", "lamp",
+         "beige", "wood", "paper", "screen", "poster", "cabinet", "water", "cloth"]
 
 def atlas():
     rng = random.Random(11)
@@ -40,6 +41,23 @@ def atlas():
                fill=C("8c1d14" if k > 7 else "101316"))
     d.line([16, 48, 23, 41], fill=C("8c1d14"), width=2)
     d.rectangle([15, 47, 17, 49], fill=C("050608"))
+    mottle(8, "ad8c58", ["86653c", "cfb785"], 70)
+    mottle(9, "46301d", ["2e1d13", "63472a"], 60)
+    mottle(10, "cfb785", ["ad8c58", "e8dcb6"], 50)
+    for y in range(68, 94, 4):
+        d.line([68, y, 68 + rng.randrange(10, 24), y], fill=C("46301d"))
+    mottle(11, "142019", ["101316", "203128"], 40)
+    for y in (70, 74, 78):
+        d.line([100, y, 100 + rng.randrange(6, 20), y], fill=C("47614e"))
+    mottle(12, "cfb785", ["ad8c58"], 40)  # a missing-person sheet
+    d.rectangle([3, 99, 28, 102], fill=C("4a1210"))
+    d.rectangle([8, 105, 23, 119], fill=C("3d4543"))
+    d.ellipse([12, 107, 19, 115], fill=C("1c120d"))
+    for y in (122, 125):
+        d.line([5, y, 26, y], fill=C("46301d"))
+    mottle(13, "55605a", ["3d4543", "737c72", "46301d"], 60)
+    mottle(14, "737c72", ["9aa092", "55605a"], 60)
+    mottle(15, "4a1210", ["2e1d13", "8c1d14"], 90)
     for y in range(128):
         for x in range(128):
             p = im.getpixel((x, y))
@@ -107,7 +125,7 @@ class Model:
              "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "material": 0}]}],
              "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 1}}],
              "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9728, "minFilter": 9728}],
-             "images": [{"bufferView": 3, "mimeType": "image/png", "name": "rust_atlas"}],
+             "images": [{"bufferView": 3, "mimeType": "image/png", "name": "office_atlas"}],
              "accessors": [
                  {"bufferView": 0, "componentType": 5126, "count": n, "type": "VEC3",
                   "min": [min(v[0][i] for v in self.v) for i in range(3)], "max": [max(v[0][i] for v in self.v) for i in range(3)]},
@@ -122,50 +140,86 @@ class Model:
             f.write(struct.pack("<2I", len(data), 0x004E4942) + data)
         print(name, n // 3, "triangles")
 
-def gauge_panel():
+def crt():
     m = Model()
-    m.box((0, .35, 0), (.9, .7, .06), "steel")
-    m.rivets(.4, .05, .65, .045)
-    for x, y, r in [(-.22, .44, .17), (.18, .48, .12), (.2, .2, .1)]:
-        m.tube((x, y, .03), (x, y, .08), r, "brass", 10, cap="dark")
-        m.tube((x, y, .08), (x, y, .085), r * .82, "dark", 10, cap="dial")
-    m.tube((-.25, .15, .03), (-.25, .15, .08), .045, "dark", 8, cap="lamp")
-    m.box((-.08, .15, .05), (.1, .05, .04), "red")
-    m.path([(.36, .02, .06), (.36, -.25, .06), (.2, -.4, .03)], .025, "dark")
+    m.box((0, .035, .02), (.26, .07, .22), "beige")
+    m.box((0, .25, 0), (.42, .34, .3), "beige")
+    m.box((0, .25, -.2), (.3, .24, .12), "beige")
+    m.box((0, .265, .155), (.34, .25, .01), "screen")
+    m.box((.15, .11, .155), (.03, .015, .012), "lamp")
+    m.box((0, .012, .27), (.38, .025, .13), "beige")
+    for row in range(3):
+        m.box((0, .028, .235 + row * .035), (.34, .008, .022), "black")
     return m
 
-def valve():
+def office_chair():
     m = Model()
-    m.tube((0, 0, 0), (0, 2.6, 0), .09, "steel")
-    for y in (.25, .95, 1.45, 2.3):
-        m.tube((0, y, 0), (0, y + .07, 0), .14, "dark")
-    m.tube((0, 1.2, 0), (0, 1.2, .24), .05, "brass")
-    ring = [(.24 * math.cos(math.tau * i / 12), 1.2 + .24 * math.sin(math.tau * i / 12), .26) for i in range(13)]
-    m.path(ring, .03, "red")
-    for i in (0, 3, 6, 9):
-        m.path([(0, 1.2, .26), ring[i]], .018, "red")
+    for k in range(5):
+        a = math.tau * k / 5
+        end = (.28 * math.sin(a), .05, .28 * math.cos(a))
+        m.tube((0, .09, 0), end, .022, "black", 5)
+        m.box((end[0], .025, end[2]), (.05, .05, .05), "black")
+    m.tube((0, .09, 0), (0, .46, 0), .035, "steel", 6)
+    m.box((0, .49, 0), (.46, .08, .44), "cloth")
+    m.path([(0, .49, -.2), (0, .66, -.27)], .025, "black")
+    m.box((0, .82, -.27), (.42, .42, .07), "cloth")
+    for x in (-.25, .25):
+        m.path([(x * .85, .49, 0), (x, .66, 0)], .018, "black", 4)
+        m.box((x, .67, 0), (.06, .03, .26), "black")
     return m
 
-def pipe_cluster():
+def cabinet_open():
     m = Model()
-    for x, r, tile in [(-.3, .11, "steel"), (0, .06, "brass"), (.2, .045, "dark")]:
-        m.tube((x, 0, 0), (x, 3.0, 0), r, tile)
-    m.path([(.34, 3.0, 0), (.34, 1.7, 0), (.62, 1.45, 0), (.62, 0, 0)], .07, "steel", 8)
-    for y in (.5, 2.2):
-        m.box((.1, y, -.07), (1.15, .08, .03), "dark")
-        for x, r in [(-.3, .11), (0, .06), (.2, .045)]:
-            m.tube((x, y - .03, 0), (x, y + .03, 0), r + .03, "dark")
-    m.tube((0, 1.55, .06), (0, 1.55, .13), .1, "brass", 10, cap="dial")
+    m.box((0, .66, 0), (.46, 1.32, .5), "cabinet")
+    for y in (.18, .5, 1.14):
+        m.box((0, y, .256), (.4, .28, .012), "cabinet")
+        m.box((0, y + .05, .27), (.14, .03, .02), "dark")
+    m.box((0, .82, .252), (.4, .28, .006), "black")  # the drawer left out
+    m.box((0, .82, .46), (.4, .28, .02), "cabinet")
+    m.box((0, .87, .478), (.14, .03, .02), "dark")
+    for x in (-.19, .19):
+        m.box((x, .77, .35), (.015, .17, .2), "cabinet")
+    m.box((0, .69, .35), (.38, .012, .2), "dark")
+    for z, h in [(.3, .2), (.35, .17), (.4, .22)]:
+        m.box((0, .7 + h / 2, z), (.34, h, .012), "paper")
     return m
 
-def intercom():
+def water_cooler():
     m = Model()
-    m.box((0, .25, 0), (.34, .5, .12), "steel")
-    m.box((0, .33, .065), (.26, .24, .02), "grille")
-    m.rivets(.14, .03, .47, .07)
-    m.tube((-.06, .11, .06), (-.06, .11, .1), .035, "red")
-    m.tube((.07, .11, .06), (.07, .11, .08), .025, "dark", cap="lamp")
-    m.path([(0, .5, 0), (0, .9, -.02), (.12, 1.2, -.04)], .018, "black")
+    m.box((0, .5, 0), (.34, 1.0, .34), "beige")
+    m.box((0, .72, .175), (.24, .2, .012), "dark")
+    for x, tile in [(-.06, "red"), (.06, "water")]:
+        m.box((x, .77, .2), (.04, .05, .05), tile)
+    m.box((0, .63, .21), (.22, .015, .08), "steel")
+    m.tube((0, 1.0, 0), (0, 1.08, 0), .07, "water", 8)
+    m.tube((0, 1.08, 0), (0, 1.45, 0), .15, "water", 8)
+    return m
+
+def wall_clock():
+    m = Model()
+    m.tube((0, .2, -.03), (0, .2, .03), .2, "wood", 12)
+    m.tube((0, .2, .03), (0, .2, .034), .17, "dark", 12, cap="dial")
+    return m
+
+def poster():
+    m = Model()
+    m.quad((-.25, 0, 0), (.25, 0, 0), (.25, .7, 0), (-.25, .7, 0), "poster")
+    for x in (-.21, .21):
+        m.box((x, .66, .006), (.025, .025, .012), "brass")
+    return m
+
+def paper_pile():
+    m = Model()
+    rng = random.Random(3)
+    for x, z, h in [(-.18, 0, .3), (.14, -.04, .18), (.05, .2, .06)]:
+        y = 0.0
+        while y < h:
+            m.box((x + rng.uniform(-.02, .02), y + .012, z + rng.uniform(-.02, .02)), (.22, .022, .28), "paper")
+            y += .03
+    for _ in range(6):
+        x, z = rng.uniform(-.45, .45), rng.uniform(-.05, .4)
+        y = .004 + rng.random() * .004
+        m.quad((x, y, z + .2), (x + .15, y, z + .24), (x + .19, y, z + .04), (x + .04, y, z), "paper")
     return m
 
 def desk_phone():
@@ -192,6 +246,7 @@ def desk_phone():
     return m
 
 png = atlas()
-for name, make in [("gauge_panel", gauge_panel), ("valve", valve), ("pipe_cluster", pipe_cluster),
-                   ("intercom", intercom), ("desk_phone", desk_phone)]:
+for name, make in [("desk_phone", desk_phone), ("crt", crt), ("office_chair", office_chair),
+                   ("cabinet_open", cabinet_open), ("water_cooler", water_cooler),
+                   ("wall_clock", wall_clock), ("poster", poster), ("paper_pile", paper_pile)]:
     make().save(name, png)

@@ -156,6 +156,7 @@ static func _desk(root: Node3D, mid: Vector3) -> void:
 	model(root, "desk_metal", mid)
 	box(root, mid + Vector3(0, 0.4, 0), Vector3(1.4, 0.8, 0.7), null)
 	model(root, "desk_phone", mid + Vector3(0.2, 0.79, 0.05))
+	model(root, "crt", mid + Vector3(-0.42, 0.79, -0.06), 0.25)
 	light(root, mid + Vector3(0.5, 1.3, 0), Color("ffaa55"), 1.0, 5)
 
 # A frame with the gaps either side filled, turned to span the passage.

@@ -17,10 +17,12 @@ const PROPS := {
 	"altar": {"model": "altar", "solid": true},
 	"dagger": {"model": "dagger", "tilt": -PI / 2, "scale": 1.5, "y": 1.02, "out": 0.6},
 	"candles": {"model": "candles_melted"},
-	"gauges": {"model": "gauge_panel", "y": 1.1},
-	"valve": {"model": "valve"},
-	"pipes": {"model": "pipe_cluster"},
-	"intercom": {"model": "intercom", "y": 1.2},
+	"office_chair": {"model": "office_chair", "solid": true, "turn": 2.4},
+	"cabinet_open": {"model": "cabinet_open", "solid": true},
+	"water_cooler": {"model": "water_cooler", "solid": true},
+	"clock": {"model": "wall_clock", "y": 1.9},
+	"poster": {"model": "poster", "y": 1.15},
+	"papers": {"model": "paper_pile"},
 	"doll": {"model": "doll_sitting", "scale": 1.4},
 }
 const SIDES := {"n": 0.0, "w": PI / 2, "s": PI, "e": -PI / 2}
