@@ -22,5 +22,33 @@
     "energy": 0.9,
     "reverb": 0.75,
     "flicker": 0.04
+  },
+  "cave": {
+    "fog": "0b0e14",
+    "fog_density": 0.06,
+    "ambient": "5d8aa8",
+    "ambient_energy": 0.6,
+    "wall": "rock",
+    "floor": "ice",
+    "ceiling": "rock",
+    "light": "9fc4d8",
+    "energy": 1.4,
+    "reverb": 0.9,
+    "flicker": 0.0,
+    "bulbs": false
+  },
+  "blizzard": {
+    "fog": "9fc4d8",
+    "fog_density": 0.22,
+    "ambient": "f2f6f8",
+    "ambient_energy": 0.6,
+    "wall": "snow",
+    "floor": "snow",
+    "ceiling": "snow",
+    "light": "f2f6f8",
+    "energy": 0.8,
+    "reverb": 0.1,
+    "flicker": 0.0,
+    "bulbs": false
   }
 }

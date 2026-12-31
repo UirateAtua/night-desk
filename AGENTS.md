@@ -5,6 +5,7 @@
 - Every room has a preset, a sound and 1 to 3 lights. Every floor cell is in a room or is a pencil wall.
 - Props come only from the kit (`Level.PROPS`). Add to the kit before using something new.
 - Every room needs at least one prop, standing against a wall.
+- The Rescue lives in `rescue/`; its cave and blizzard presets are in `levels/presets.json`. A level with no story yet is checked with `Lint.layout_errors`. The office levels use the first 24 palette colours.
 - Textures use only `levels/palette.json` and are at most 128 px. Make them with `tools/make_textures.gd`.
 - `locked` lists doorways that open only once a flag is set; she cannot pass them before.
 - The level must be finishable: phone, then key, then exit, counting pencil lines.

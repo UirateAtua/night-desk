@@ -436,4 +436,16 @@ func _initialize() -> void:
 			check(g.doors[Vector2i(11, 4)].open, "she opens the door on her way")
 		g.queue_free()
 		await process_frame
+	await cave()
 	quit(1 if fails else 0)
+
+func cave() -> void:
+	var l := Level.read("res://rescue/cave.json")
+	check(Lint.layout_errors(l).is_empty(), "the cave passes the layout lint %s" % [Lint.layout_errors(l)])
+	var c: Node = load("res://rescue/cave.tscn").instantiate()
+	root.add_child(c)
+	for i in 30:
+		await physics_frame
+	check(c.player.is_on_floor() or c.player.position.y > -0.1, "the player stands in the cave")
+	check(c.find_children("*", "MeshInstance3D", true, false).size() > 0, "the cave has walls")
+	c.free()

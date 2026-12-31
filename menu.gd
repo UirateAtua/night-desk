@@ -28,6 +28,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", Color("cfb785"))
 	column.add_child(title)
 	start = _button(column, "Start", func(): get_tree().change_scene_to_file(GAME))
+	_button(column, "The Rescue (preview)", func(): get_tree().change_scene_to_file("res://rescue/cave.tscn"))
 	quit = _button(column, "Quit", func(): get_tree().quit())
 	start.grab_focus()  # playable from the keyboard
 	var drone := AudioStreamPlayer.new()

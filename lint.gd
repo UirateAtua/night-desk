@@ -2,6 +2,31 @@ class_name Lint
 extends RefCounted
 # Level rules, including whether the level can be finished with the pencil.
 
+# Checks for a level with no story yet: shape, rooms, and every floor reachable.
+static func layout_errors(level: Level) -> Array[String]:
+	var out: Array[String] = []
+	for row in level.grid:
+		if row.length() != level.grid[0].length():
+			out.append("grid rows differ in length")
+	if level.find("P").size() != 1:
+		out.append("need exactly one P")
+		return out
+	for room in level.rooms:
+		if not level.presets.has(room.preset):
+			out.append(room.id + ": unknown preset")
+	var start := level.find("P")[0]
+	for y in level.grid.size():
+		for x in level.grid[y].length():
+			var c := Vector2i(x, y)
+			if level.at(c) == "#":
+				continue
+			if level.room_at(c).is_empty():
+				out.append("floor outside any room at %s" % c)
+			if c != start and level.path(start, c, []).is_empty():
+				out.append("floor that cannot be reached at %s" % c)
+	out.append_array(texture_errors())
+	return out
+
 static func errors(level: Level) -> Array[String]:
 	var out: Array[String] = []
 	for row in level.grid:

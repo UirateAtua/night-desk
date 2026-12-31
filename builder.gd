@@ -117,7 +117,7 @@ static func build(level: Level, root: Node3D) -> void:
 			var look: Dictionary = level.presets[level.room_at(c).get("preset", "hallway_dim")]
 			var mid := level.center(c)
 			box(root, mid + Vector3(0, -0.1, 0), Vector3(k, 0.2, k), look.floor)
-			box(root, mid + Vector3(0, H + 0.1, 0), Vector3(k, 0.2, k), "ceiling", false)
+			box(root, mid + Vector3(0, H + 0.1, 0), Vector3(k, 0.2, k), look.get("ceiling", "ceiling"), false)
 			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				if level.at(c + d) == "#":
 					var size := Vector3(0.2, H, k) if d.x != 0 else Vector3(k, H, 0.2)
@@ -140,11 +140,12 @@ static func build(level: Level, root: Node3D) -> void:
 		var look: Dictionary = level.presets[room.preset]
 		for cell in room.lights:
 			var at := level.center(Vector2i(cell[0], cell[1]))
-			model(root, "bulb_hanging", at + Vector3(0, H - 1.11 * 0.6, 0), 0.0, 0.6)
-			var glow := box(root, at + Vector3(0, H - 0.64, 0), Vector3(0.07, 0.09, 0.07), "#" + look.light, false)
 			var lamp := light(root, at + Vector3(0, 2.2, 0), Color(look.light), look.energy, 6, look.flicker)
 			lamp.set_meta("room", room.id)
-			lamp.set_meta("glow", lamp.get_path_to(glow) if lamp.is_inside_tree() else NodePath("../" + glow.name))
+			if look.get("bulbs", true):  # a cave has a faint glow and no fitting
+				model(root, "bulb_hanging", at + Vector3(0, H - 1.11 * 0.6, 0), 0.0, 0.6)
+				var glow := box(root, at + Vector3(0, H - 0.64, 0), Vector3(0.07, 0.09, 0.07), "#" + look.light, false)
+				lamp.set_meta("glow", lamp.get_path_to(glow) if lamp.is_inside_tree() else NodePath("../" + glow.name))
 	for prop in level.props:
 		_prop(root, level, prop)
 	for screen in level.screens:  # reaches just past half way: walk round it

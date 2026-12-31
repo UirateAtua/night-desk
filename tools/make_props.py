@@ -61,7 +61,7 @@ def atlas():
     for y in range(128):
         for x in range(128):
             p = im.getpixel((x, y))
-            im.putpixel((x, y), min(PAL, key=lambda q: sum((a - b) ** 2 for a, b in zip(p, q))))
+            im.putpixel((x, y), min(PAL[:24], key=lambda q: sum((a - b) ** 2 for a, b in zip(p, q))))
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()

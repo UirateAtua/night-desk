@@ -2,6 +2,9 @@
 
 A short first-person horror opening with a PSX and VHS look, made with Godot 4.8.
 
+*The new story, The Rescue, is in early development: choose "The Rescue
+(preview)" on the menu. See [Milestones](#milestones).*
+
 Answer the phone, rub out the wall, get the stair key from records, and get back out. She watches from her room until you take the key.
 
 ## Run
@@ -72,7 +75,7 @@ AI, menu, tests.
 The cave comes first because it tests the main idea with the least new
 technology. The blizzard needs a new kind of outdoor level.
 
-#### S0: Groundwork  `[ ]`
+#### S0: Groundwork  `[x]`
 - Put the new game in its own scenes and levels, so the office game keeps running.
 - Add snow, ice, rock and flare colours to `levels/palette.json`, and cave and
   blizzard presets to `levels/presets.json`. Update `AGENTS.md` to match.
