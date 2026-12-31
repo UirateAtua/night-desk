@@ -5,7 +5,7 @@
 - Every room has a preset, a sound and 1 to 3 lights. Every floor cell is in a room or is a pencil wall.
 - Props come only from the kit (`Level.PROPS`). Add to the kit before using something new.
 - Every room needs at least one prop, standing against a wall.
-- The Rescue lives in `rescue/`; its cave and blizzard presets are in `levels/presets.json`. A level with no story yet is checked with `Lint.layout_errors`. The route is `"organic"`: edit `tools/make_route.py` (not `route.json`); `rescue/rock.gd` draws the rock round the walkable cells, and a dressing entry with `"wall"` is placed against it. Keep one-cell walls out of the big caverns. The office levels use the first 24 palette colours.
+- The Rescue lives in `rescue/`; its cave and blizzard presets are in `levels/presets.json`. A level with no story yet is checked with `Lint.layout_errors`. The route is `"organic"`: edit `tools/make_route.py` (not `route.json`); `rescue/rock.gd` builds the cave from uploaded assets round the walkable cells, and a dressing entry with `"wall"` is placed against it. Keep one-cell walls out of the big caverns. The office levels use the first 24 palette colours.
 - Textures use only `levels/palette.json` and are at most 128 px. Make them with `tools/make_textures.gd`.
 - `locked` lists doorways that open only once a flag is set; she cannot pass them before.
 - The level must be finishable: phone, then key, then exit, counting pencil lines.

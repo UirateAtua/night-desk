@@ -1,10 +1,11 @@
 class_name CaveRock
 extends RefCounted
-# The cave as rock rather than boxes. The text grid still says where you can
-# walk; the walls are drawn round it as one rounded, uneven outline, never
-# inside a walkable cell. The roof follows each area's height and eases from one
-# to the next, loose rock banks up against the walls, and the drips have left
-# cones on floor and roof. What you see is what you collide with.
+# The cave, built from the uploaded assets. The text grid still says where you
+# can walk; a rounded outline is drawn round it, never inside a walkable cell,
+# with a roof that eases from one area's height to the next. That shell takes
+# the rock texture of modular_caves (snow from the mountain terrain at the
+# mouth), and the separate stones of cave.glb are stacked over its walls and
+# roof. Stalactites and stalagmites are the uploaded icicles.
 
 const STEP := 0.5    # metres between outline samples
 const LEVELS := 8    # wall rows from floor to roof
@@ -20,9 +21,14 @@ var tools := {}      # [chunk, texture] -> SurfaceTool
 var solid := PackedVector3Array()
 var lumps := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
+var clear: Array = []   # spots left bare, so what hangs on the wall shows
+var stones: Array = []  # meshes about a metre across, cut from cave.glb
+var placed := {}        # [chunk, mesh] -> transforms
+var edge := {}          # wall columns already stacked
 
-func _init(from: Level, tight: Array = []) -> void:
+func _init(from: Level, tight: Array = [], bare: Array = []) -> void:
 	level = from
+	clear = bare
 	lumps.seed = 3
 	lumps.frequency = 0.28
 	rng.seed = 11
@@ -164,7 +170,7 @@ func build(root: Node3D) -> void:
 	for key in tools:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = tools[key].commit()
-		mesh.material_override = LevelBuilder.material(key[1])
+		mesh.material_override = surface(key[1])
 		root.add_child(mesh)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -176,8 +182,152 @@ func build(root: Node3D) -> void:
 	root.add_child(body)
 	var size := Vector3(nx * STEP, 0.4, nz * STEP)
 	LevelBuilder.box(root, Vector3(size.x / 2, -0.2, size.z / 2), size, null)
-	_drips(root)
+	_cut_stones()
+	_line_walls()
+	_line_roof()
+	_drips()
 	_lamps(root)
+
+# The shell's two surfaces, both lifted from uploaded models.
+static func surface(texture: String) -> ShaderMaterial:
+	var key := "cave:" + texture
+	if not LevelBuilder.materials.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = LevelBuilder.PSX
+		var file := "mountain_a_Image_0" if texture == "snow" else "modular_0"
+		m.set_shader_parameter("albedo_tex", load("res://models/rescue/%s.png" % file))
+		m.set_shader_parameter("world_scale", 0.35)
+		m.set_shader_parameter("albedo", Color(0.75, 0.85, 1.0) if texture == "snow" else Color(1.25, 1.45, 1.7))  # cold; the rock photo is dark
+		LevelBuilder.materials[key] = m
+	return LevelBuilder.materials[key]
+
+static func _cold(from: Material, shade: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = LevelBuilder.PSX
+	var base := from as BaseMaterial3D
+	if base:
+		m.set_shader_parameter("albedo_tex", base.albedo_texture)
+		shade *= base.albedo_color
+	m.set_shader_parameter("albedo", shade)
+	return m
+
+# cave.glb is a heap of separate stones: take it apart, so that each can be
+# laid where it is wanted.
+func _cut_stones() -> void:
+	var model: Node3D = load("res://models/rescue/cave_piece.glb").instantiate()
+	var found: Array = []
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var arrays := part.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parent := {}
+		var find := func(k):
+			while parent[k] != k:
+				parent[k] = parent[parent[k]]
+				k = parent[k]
+			return k
+		var keys: Array = []
+		for p in v:
+			keys.append((p * 2000.0).round())
+			parent[keys.back()] = keys.back()
+		for t in range(0, index.size(), 3):
+			parent[find.call(keys[index[t + 1]])] = find.call(keys[index[t]])
+			parent[find.call(keys[index[t + 2]])] = find.call(keys[index[t]])
+		var groups := {}
+		for t in range(0, index.size(), 3):
+			var root_key = find.call(keys[index[t]])
+			if not groups.has(root_key):
+				groups[root_key] = []
+			groups[root_key].append_array([index[t], index[t + 1], index[t + 2]])
+		var look := _cold(part.mesh.surface_get_material(0), Color(1.7, 1.95, 2.3))
+		for group in groups.values():
+			if group.size() < 240:  # slivers
+				continue
+			var box := AABB(v[group[0]], Vector3.ZERO)
+			for i in group:
+				box = box.expand(v[i])
+			var scale := 1.0 / box.get_longest_axis_size()
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_smooth_group(-1)
+			for i in group:
+				st.set_uv(uv[i])
+				st.add_vertex((v[i] - box.get_center()) * scale)
+			st.generate_normals()
+			st.set_material(look)
+			# Chunky stones only: thin shards leave holes when stacked.
+			var thin := box.size[box.size.min_axis_index()] / box.get_longest_axis_size()
+			found.append([thin, st.commit()])
+	model.free()
+	found.sort_custom(func(a, b): return a[0] > b[0])
+	stones = found.slice(0, 6).map(func(f): return f[1])
+
+func _put(mesh: Mesh, at: Vector3, basis: Basis) -> void:
+	var key := [Vector2i(int(at.x / (CHUNK * STEP * 2)), int(at.z / (CHUNK * STEP * 2))), mesh]
+	if not placed.has(key):
+		placed[key] = []
+	placed[key].append(Transform3D(basis, at))
+
+func _stone(at: Vector3, size: float, flat := 1.0) -> void:
+	var turn := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
+	_put(stones[rng.randi() % stones.size()], at, Basis.from_scale(Vector3(size, size * flat, size)) * turn)
+
+func _bare(p: Vector2, y: float) -> bool:
+	return y < 2.4 and clear.any(func(c): return p.distance_to(Vector2(c.x, c.z)) < 1.3)
+
+# A column of stones every metre or so round the outline, floor to roof.
+func _stack(p: Vector2) -> void:
+	var cell := Vector2i((p / 1.05).round())
+	if edge.has(cell):
+		return
+	edge[cell] = true
+	var out := _out(p)
+	var y := floor_at(p) + 0.2
+	var top := roof_at(p)
+	while y < top + 0.2:
+		var size := rng.randf_range(1.2, 1.9) * (1.35 if top > 6.0 else 1.0)
+		var back := p + out * (size * 0.34 + rng.randf_range(0.0, 0.2))
+		if not _bare(p, y):
+			_stone(Vector3(back.x, y, back.y), size)
+		y += size * 0.55
+
+func _line_walls() -> void:
+	for n in range(0, solid.size(), 6):
+		var a := Vector2(solid[n].x, solid[n].z)
+		var b := Vector2(solid[n + 1].x, solid[n + 1].z)
+		_stack((a + b) / 2)
+
+func _line_roof() -> void:
+	var z := 0.6
+	while z < nz * STEP:
+		var x := 0.6
+		while x < nx * STEP:
+			var p := Vector2(x + rng.randf_range(-0.4, 0.4), z + rng.randf_range(-0.4, 0.4))
+			if _sample(field, p) < 0.2:
+				var size := rng.randf_range(1.7, 2.5)
+				_stone(Vector3(p.x, roof_at(p) + size * 0.25, p.y), size, 0.7)
+			x += 1.35
+		z += 1.35
+
+# A ring of stones for a fire.
+func ring(at: Vector3) -> void:
+	for i in 9:
+		var a := TAU * i / 9.0
+		_stone(at + Vector3(cos(a) * 0.45, 0.06, sin(a) * 0.45), rng.randf_range(0.2, 0.3))
+
+# Draws every stone and icicle laid so far.
+func settle(root: Node3D) -> void:
+	for key in placed:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = key[1]
+		multi.instance_count = placed[key].size()
+		for i in placed[key].size():
+			multi.set_instance_transform(i, placed[key][i])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = multi
+		root.add_child(node)
 
 # One square of samples (marching squares): floor, roof and any wall through it.
 func _square(i: int, j: int) -> void:
@@ -223,48 +373,40 @@ func _square(i: int, j: int) -> void:
 		var b0 := Vector3(b.x, 0, b.y)
 		solid.append_array(PackedVector3Array([a0, b0, b0 + up, a0, b0 + up, a0 + up]))
 
-# A pointed stone: up from the floor, or down from the roof.
-static func cone(root: Node3D, at: Vector3, radius: float, length: float, down := false, texture := "rock") -> void:
-	var mesh := MeshInstance3D.new()
-	var shape := CylinderMesh.new()
-	shape.bottom_radius = radius
-	shape.top_radius = 0.0
-	shape.height = length
-	shape.radial_segments = 6
-	shape.rings = 2
-	mesh.mesh = shape
-	mesh.material_override = LevelBuilder.material(texture)
-	mesh.position = at + Vector3(0, -length / 2 if down else length / 2, 0)
-	if down:
-		mesh.rotation.x = PI
-	root.add_child(mesh)
-
-# Floor to roof, waisted in the middle where the two halves met.
+# Floor to roof: the cave's own stones, waisted where the two halves met.
 func column(root: Node3D, at: Vector3, radius := 0.55) -> void:
-	var top := roof_at(Vector2(at.x, at.z)) + 0.4
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var ring := func(r: int, s: int) -> Vector3:
-		var t := r / 9.0
-		var a := TAU * (s % 7) / 7.0
-		var w := radius * (1.0 - 0.55 * sin(PI * t)) * (1.0 + lumps.get_noise_3d(at.x * 9 + s % 7 * 11, r * 13, at.z * 9) * 0.6)
-		return Vector3(cos(a) * w, t * top, sin(a) * w)
-	for r in 9:
-		for s in 7:
-			for v in [ring.call(r, s), ring.call(r, s + 1), ring.call(r + 1, s + 1), ring.call(r, s), ring.call(r + 1, s + 1), ring.call(r + 1, s)]:
-				st.add_vertex(v)
-	st.generate_normals()
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = st.commit()
-	mesh.material_override = LevelBuilder.material("rock")
-	mesh.position = at
-	root.add_child(mesh)
+	var top := roof_at(Vector2(at.x, at.z))
+	var y := 0.0
+	while y < top + 0.3:
+		var size := radius * 2.6 * (1.0 - 0.45 * sin(PI * clampf(y / top, 0.0, 1.0)))
+		_stone(at + Vector3(0, y, 0), size)
+		y += size * 0.45
 	LevelBuilder.box(root, at + Vector3(0, 1.5, 0), Vector3(radius, 3, radius), null)
 
-# Water has been at work: clusters at the foot of the walls (outside the cells
-# you walk, so they never block the way) and hanging from the roof above them.
-func _drips(root: Node3D) -> void:
+# The uploaded icicle, one metre long, point down, hanging from the origin.
+func _spike() -> Mesh:
+	var holder := Node3D.new()
+	var model: Node3D = load("res://models/rescue/icicle.glb").instantiate()
+	holder.add_child(model)
+	var part: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
+	var at := part.transform
+	var up := part.get_parent()
+	while up != holder:
+		at = up.transform * at
+		up = up.get_parent()
+	var box := at * part.mesh.get_aabb()
+	var k := 1.0 / box.size.y
+	var fit := Transform3D(Basis.from_scale(Vector3(k, k, k)), -Vector3(box.get_center().x, box.end.y, box.get_center().z) * k) * at
+	var st := SurfaceTool.new()
+	st.append_from(part.mesh, 0, fit)
+	st.set_material(_cold(part.mesh.surface_get_material(0), Color(0.8, 1.0, 1.2)))
+	holder.free()
+	return st.commit()
+
+# Water has been at work: icicles hang along the walls, and the floor beneath
+# has grown its own (outside the cells you walk, so they never block the way).
+func _drips() -> void:
+	var spike := _spike()
 	for y in level.grid.size():
 		for x in level.grid[y].length():
 			var c := Vector2i(x, y)
@@ -277,19 +419,20 @@ func _drips(root: Node3D) -> void:
 					continue
 				var mid := level.center(c)
 				var side := Vector2(-d.y, d.x) * rng.randf_range(-0.8, 0.8)
-				var edge := Vector2(mid.x, mid.z) + Vector2(d) * 1.05 + side
-				var big: float = clampf(float(room.height) / 6.0, 0.5, 1.6)
+				var rim := Vector2(mid.x, mid.z) + Vector2(d) * 0.9 + side
+				var big: float = clampf(float(room.height) / 6.0, 0.6, 1.6)
 				for n in rng.randi_range(1, 3):
-					var p := edge + Vector2(d) * rng.randf_range(0.0, 0.3) + Vector2(-d.y, d.x) * rng.randf_range(-0.35, 0.35)
-					if _sample(field, p) < -0.1:
-						var tall := rng.randf_range(0.3, 1.1) * big
-						cone(root, Vector3(p.x, floor_at(p) - 0.05, p.y), tall * 0.24, tall)
-				var q := edge - Vector2(d) * rng.randf_range(0.0, 0.5)
-				if _sample(field, q) < -0.1:
-					var hang := rng.randf_range(0.2, 0.5) * big * (2.0 if room.height > 6.0 else 1.0)
-					var top := roof_at(q)
-					hang = minf(hang, maxf(0.15, top - 2.0))
-					cone(root, Vector3(q.x, top + 0.1, q.y), hang * 0.16, hang, true, "ice" if room.id == "entrance" else "rock")
+					var p := rim + Vector2(d) * rng.randf_range(0.1, 0.3) + Vector2(-d.y, d.x) * rng.randf_range(-0.35, 0.35)
+					if _bare(p, 0.0):
+						continue
+					var tall := rng.randf_range(0.4, 1.3) * big
+					var up := Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3(tall * 1.6, tall, tall * 1.6))
+					_put(spike, Vector3(p.x, floor_at(p) + tall - 0.08, p.y), up)
+				var q := rim - Vector2(d) * rng.randf_range(0.0, 0.6)
+				var hang := rng.randf_range(0.3, 0.7) * big * (2.0 if room.height > 6.0 else 1.0)
+				var roof_y := roof_at(q)
+				hang = minf(hang, maxf(0.25, roof_y - 1.95))
+				_put(spike, Vector3(q.x, roof_y + 0.05, q.y), Basis.from_scale(Vector3(hang, hang, hang)))
 
 func _lamps(root: Node3D) -> void:
 	for room in level.rooms:

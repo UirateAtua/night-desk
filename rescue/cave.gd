@@ -58,7 +58,9 @@ func _ready() -> void:
 	Mix.setup(level)
 	if data.get("organic", false):
 		var tight: Array = data.ice.map(func(c): return Vector2i(c[0], c[1]))
-		rock = CaveRock.new(level, tight)
+		var bare: Array = data.dressing.filter(func(d): return d.kind == "scrawl" or d.get("model", "") == "handprint").map(
+			func(d): return level.center(Vector2i(d.cell[0], d.cell[1])))
+		rock = CaveRock.new(level, tight, bare)
 		rock.build(self)
 	else:
 		LevelBuilder.build(level, self)
@@ -73,6 +75,8 @@ func _ready() -> void:
 		rope.lure.append(level.center(Vector2i(c[0], c[1])))
 	_build_things()
 	_build_dressing()
+	if rock:
+		rock.settle(self)
 	if data.has("watcher"):
 		watcher = Prop.place(self, "dweller", _cell(data.watcher), 2.1)
 		Prop.tint(watcher, 0.5)
@@ -135,6 +139,10 @@ func _build_things() -> void:
 		it.action = take.bind(p.kind, node, it)
 	for c in data.ice:
 		var node := LevelBuilder.box(self, _cell(c) + Vector3(0, 1.5, 0), Vector3(Level.CELL + 0.5, 3, Level.CELL * 0.9), "ice")
+		if rock:  # faced with the uploaded icicles, which sink as it melts
+			for side in [-1.0, 1.0]:
+				var face := Prop.place(node, "icicle_b", Vector3(0, -0.5, side * 1.0), 2.3, 0.0, true)
+				face.scale.y = 1.6
 		ice.append({"node": node, "heat": 0.0})
 	# What is at the end of the call.
 	var lair := _cell(data.caller)
@@ -166,6 +174,8 @@ func _build_dressing() -> void:
 			continue
 		var node := Dressing.make(self, d.kind, at, level.height(cell, LevelBuilder.H))
 		node.rotation.y = face
+		if d.kind == "campfire" and rock:
+			rock.ring(at)
 		match d.kind:
 			"pack":
 				gear.append({"node": node, "home": at, "moved": false})
@@ -179,7 +189,9 @@ func _model(d: Dictionary, at: Vector3) -> Node3D:
 	var node := Prop.place(self, d.model, at, d.size, d.yaw, d.long)
 	match d.model:
 		"maze": Prop.paint(node, LevelBuilder.material("rock"))
-		"puddle": Prop.paint(node, LevelBuilder.matte("24405c"))
+		"cave_piece", "modular":
+			if rock: Prop.paint(node, CaveRock.surface("rock"))
+		"puddle": Prop.paint(node, LevelBuilder.matte("5d8aa8"))
 		"handprint": Prop.tint(node, 0.8, true)
 		"body":  # frozen where he sat down
 			node.rotation.x = -PI / 2 + 0.15

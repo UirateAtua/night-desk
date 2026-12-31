@@ -7,9 +7,10 @@ static func make(root: Node3D, kind: String, at: Vector3, height: float) -> Node
 	root.add_child(n)
 	match kind:
 		"campfire":  # cold, and frosted over
-			for i in 8:
-				var a := TAU * i / 8.0
-				_box(n, Vector3(cos(a) * 0.4, 0.06, sin(a) * 0.4), Vector3(0.18, 0.12, 0.16), "#55605a")
+			if not root.get("rock"):  # the route rings it with the cave's stones
+				for i in 8:
+					var a := TAU * i / 8.0
+					_box(n, Vector3(cos(a) * 0.4, 0.06, sin(a) * 0.4), Vector3(0.18, 0.12, 0.16), "#55605a")
 			for a in [0.3, 1.9]:
 				_box(n, Vector3(0, 0.08, 0), Vector3(0.6, 0.08, 0.09), "#1c120d").rotation.y = a
 			_box(n, Vector3(0, 0.13, 0), Vector3(0.2, 0.03, 0.2), "#9fc4d8")

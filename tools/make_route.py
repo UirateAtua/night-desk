@@ -155,6 +155,14 @@ dressing += [
     model("bones", 40, 11, 0.0, 0.0, 1.2, 4.0), model("bones", 42, 9, 0.4, 0.3, 1.4, 2.2),
     model("bones", 44, 10, 0.0, 0.0, 1.5, 0.5), model("bones", 44, 11, -0.4, 0.2, 1.1, 3.0),
 ]
+# Standing water and fallen stone from end to end, from the uploaded models.
+dressing += [model("puddle", x, y, size=s, yaw=a) for x, y, s, a in [
+    (3, 11, 1.3, 0.3), (6, 10, 0.9, 1.0), (16, 13, 2.0, 2.4), (19, 12, 1.4, 0.8), (22, 8, 1.0, 0.2),
+    (33, 10, 1.4, 1.7), (32, 14, 1.2, 0.5), (39, 8, 2.8, 2.0), (41, 14, 2.4, 0.9), (44, 8, 2.0, 2.6)]]
+dressing += [model(name, x, y, size=s, yaw=a, wall=w) for name, x, y, s, a, w in [
+    ("cave_piece", 1, 11, 1.6, 0.4, "w"), ("cave_piece", 8, 7, 1.2, 1.9, "n"), ("cave_piece", 17, 7, 2.4, 0.9, "n"),
+    ("cave_piece", 26, 4, 1.4, 2.2, "e"), ("cave_piece", 34, 16, 1.6, 1.1, "s"), ("cave_piece", 41, 4, 3.2, 0.2, "n"),
+    ("cave_piece", 46, 10, 2.8, 2.9, "e")]]
 level["dressing"] = dressing
 level["watcher"] = [20, 11]  # someone standing at the far side of the hollow
 

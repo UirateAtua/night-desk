@@ -170,9 +170,11 @@ and by stage 5 suspects the radio is sending what they do.
 
 #### S6: The six cave areas  `[~]`
 Redesigned 2027-01-01. The text grid says where you can walk; `rescue/rock.gd`
-draws rounded, uneven rock round it, with a vaulted roof that eases from one
-area's height to the next, rubble at the foot of the walls, and stalagmites,
-stalactites and columns. One way runs west to east:
+builds the cave round it from the uploaded assets: the separate stones of
+`cave.glb` stacked over walls and roof, the rock texture of `modular_caves` on
+the surfaces beneath them, mountain snow at the mouth, and the icicles as
+stalactites and stalagmites. The roof eases from one area's height to the next.
+One way runs west to east:
 
 ![Map of the route](docs/rescue-map.png)
 
@@ -186,6 +188,10 @@ stalactites and columns. One way runs west to east:
 | Source | A vast chamber | A trail of bones thickening toward the radio |
 
 - [x] Six areas with their own shape, height, air and sound.
+- [x] Walls, roof and floor made from the uploaded cave assets.
+- [ ] Still plain boxes, as nothing uploaded covers them: tents, jackets, packs,
+  the broken kit, the recorder and the rope.
+- [ ] Check the frame rate on a real machine (a few thousand stones are drawn).
 - [x] Checked automatically: the route can be walked end to end, the walls have
   no gaps, and no rock stands where you can walk.
 - [ ] Playtest: can a new player find the way without getting lost?
